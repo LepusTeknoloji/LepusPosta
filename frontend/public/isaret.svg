@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200" role="img" aria-label="Lepus">
+  <defs><linearGradient id="g" gradientUnits="userSpaceOnUse" x1="20" y1="185" x2="180" y2="15"><stop offset="0" stop-color="#156f8a"/><stop offset="1" stop-color="#2fd3b6"/></linearGradient></defs>
+  <g fill="none" stroke="url(#g)" stroke-width="12" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M172 82V60L100 18 28 60v22M28 118v22l72 42 72-42v-22"/>
+    <path d="M48 80 22 100l26 20M152 80l26 20-26 20M70 70v60M113.6 91.4a22 22 0 1 0 0 31.2M142 68l-18 64"/>
+  </g>
+</svg>

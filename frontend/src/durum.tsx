@@ -1,0 +1,127 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { api, type Etiket, type Hesap, type Kullanici } from './api'
+
+type BildirimTur = 'tamam' | 'hata' | 'uyari'
+interface Bildirim { id: number; tur: BildirimTur; metin: string }
+
+interface Durum {
+  kullanici: Kullanici | null
+  hesaplar: Hesap[]
+  hesap: Hesap | null                 // seçili posta hesabı
+  hesapSec: (id: number) => void
+  okunmamis: Record<string, number | null>
+  okunmamisYenile: () => void
+  okunmamisAzalt: (hid: number) => void
+  etiketler: Etiket[]
+  etiketleriYenile: () => Promise<void>
+  yenile: () => Promise<void>
+  cikis: () => Promise<void>
+  bildir: (metin: string, tur?: BildirimTur) => void
+  hataBildir: (e: unknown) => void
+  yukleniyor: boolean
+  onaySayi: number                    // ajanların onay bekleyen işleri
+  bildirimSayi: number
+  gorevSayi: number                   // bugün + gecikmiş açık görev
+  onaySayiYenile: () => void
+}
+
+const Baglam = createContext<Durum | null>(null)
+const HESAP_ANAHTARI = 'lp_hesap'
+
+export function DurumSaglayici({ children }: { children: ReactNode }) {
+  const [kullanici, setKullanici] = useState<Kullanici | null>(null)
+  const [hesaplar, setHesaplar] = useState<Hesap[]>([])
+  const [seciliId, setSeciliId] = useState<number | null>(() => Number(localStorage.getItem(HESAP_ANAHTARI)) || null)
+  const [okunmamis, setOkunmamis] = useState<Record<string, number | null>>({})
+  const [etiketler, setEtiketler] = useState<Etiket[]>([])
+  const [bildirimler, setBildirimler] = useState<Bildirim[]>([])
+  const [yukleniyor, setYukleniyor] = useState(true)
+  const [sayilar, setSayilar] = useState({ bekleyen: 0, bildirim: 0, gorev: 0 })
+  const onaySayiYenile = useCallback(() => {
+    api.get<{ bekleyen: number; bildirim: number; gorev: number }>('/api/onaylar/sayi').then(setSayilar).catch(() => {})
+  }, [])
+
+  const bildir = useCallback((metin: string, tur: BildirimTur = 'tamam') => {
+    const id = Date.now() + Math.random()
+    setBildirimler(b => [...b, { id, tur, metin }])
+    if (tur === 'tamam') setTimeout(() => setBildirimler(b => b.filter(x => x.id !== id)), 4500)
+  }, [])
+  const hataBildir = useCallback((e: unknown) => bildir(e instanceof Error ? e.message : String(e), 'hata'), [bildir])
+
+  const yenile = useCallback(async () => {
+    try {
+      const r = await api.get<{ kullanici: Kullanici; hesaplar: Hesap[] }>('/api/ben')
+      setKullanici(r.kullanici)
+      setHesaplar(r.hesaplar)
+    } catch {
+      setKullanici(null)
+      setHesaplar([])
+    } finally {
+      setYukleniyor(false)
+    }
+  }, [])
+
+  const etiketleriYenile = useCallback(async () => {
+    setEtiketler(await api.get<Etiket[]>('/api/etiketler'))
+  }, [])
+
+  const okunmamisYenile = useCallback(() => {
+    api.get<Record<string, number | null>>('/api/okunmamis').then(setOkunmamis).catch(() => {})
+  }, [])
+
+  const okunmamisAzalt = useCallback((hid: number) => {
+    setOkunmamis(o => ({ ...o, [hid]: Math.max(0, (o[hid] ?? 1) - 1) }))
+  }, [])
+
+  useEffect(() => { yenile() }, [yenile])
+  useEffect(() => {
+    if (!kullanici) return
+    etiketleriYenile().catch(() => {})
+    okunmamisYenile()
+    onaySayiYenile()
+    const t = setInterval(okunmamisYenile, 120_000)
+    const t2 = setInterval(onaySayiYenile, 60_000)
+    return () => { clearInterval(t); clearInterval(t2) }
+  }, [kullanici, etiketleriYenile, okunmamisYenile, onaySayiYenile])
+  useEffect(() => {
+    const dustu = () => setKullanici(null)
+    window.addEventListener('lp-oturum-dustu', dustu)
+    return () => window.removeEventListener('lp-oturum-dustu', dustu)
+  }, [])
+
+  const hesap = useMemo(() => {
+    const kullanilir = hesaplar.filter(h => h.sifre_var)
+    return kullanilir.find(h => h.id === seciliId) ?? kullanilir[0] ?? null
+  }, [hesaplar, seciliId])
+
+  const hesapSec = useCallback((id: number) => {
+    localStorage.setItem(HESAP_ANAHTARI, String(id))
+    setSeciliId(id)
+  }, [])
+
+  const cikis = useCallback(async () => {
+    await api.post('/api/cikis').catch(() => {})
+    setKullanici(null)
+  }, [])
+
+  const deger: Durum = { kullanici, hesaplar, hesap, hesapSec, okunmamis, okunmamisYenile, okunmamisAzalt, etiketler,
+    etiketleriYenile, yenile, cikis, bildir, hataBildir, yukleniyor,
+    onaySayi: sayilar.bekleyen, bildirimSayi: sayilar.bildirim, gorevSayi: sayilar.gorev, onaySayiYenile }
+
+  return (
+    <Baglam.Provider value={deger}>
+      {children}
+      <div className="bildirimler">
+        {bildirimler.map(b => (
+          <div key={b.id} className={`bildirim ${b.tur}`} onClick={() => setBildirimler(x => x.filter(y => y.id !== b.id))}>{b.metin}</div>
+        ))}
+      </div>
+    </Baglam.Provider>
+  )
+}
+
+export function useDurum() {
+  const d = useContext(Baglam)
+  if (!d) throw new Error('DurumSaglayici yok')
+  return d
+}

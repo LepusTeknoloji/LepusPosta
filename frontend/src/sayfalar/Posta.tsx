@@ -1,0 +1,533 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
+import { api, basHarfler, boyut, kisaTarih, kisiRengi, q, type Klasor, type Liste, type Mesaj, type MesajOzet } from '../api'
+import { Modal, useDisariTik } from '../bilesenler'
+import { useDurum } from '../durum'
+import { YzMenusu, type YzSonuc } from '../yzmenu'
+import { GorevModal } from '../gorevform'
+import { Simge, type SimgeAd } from '../simge'
+
+type Duzen = 'sag' | 'alt'
+
+export default function Posta() {
+  const { hesap, etiketler, okunmamis, okunmamisAzalt, okunmamisYenile, bildir, hataBildir, etiketleriYenile } = useDurum()
+  const [ara, setAra] = useSearchParams()
+  const git = useNavigate()
+  const klasor = ara.get('k') || 'INBOX'
+  const sayfa = Number(ara.get('s') || 1)
+  const arama = ara.get('q') || ''
+  const etiket = ara.get('e') || ''
+  const uid = ara.get('uid')
+
+  const [klasorler, setKlasorler] = useState<Klasor[]>([])
+  const [liste, setListe] = useState<Liste | null>(null)
+  const [mesaj, setMesaj] = useState<Mesaj | null>(null)
+  const [hata, setHata] = useState('')
+  const [yukleniyor, setYukleniyor] = useState(false)
+  const [aramaYazi, setAramaYazi] = useState(arama)
+  const [duzen, setDuzen] = useState<Duzen>(() => (localStorage.getItem('lp_duzen') as Duzen) || 'sag')
+  const [konuGrup, setKonuGrup] = useState(() => localStorage.getItem('lp_konu') === 'acik')
+  const [acikGruplar, setAcikGruplar] = useState<Set<string>>(new Set())
+  const [modalda, setModalda] = useState(false)
+  const [klasorModal, setKlasorModal] = useState(false)
+  const [etiketModal, setEtiketModal] = useState(false)
+  const [secim, setSecim] = useState<Set<number>>(new Set())
+  const [sonSecilen, setSonSecilen] = useState<number | null>(null)
+  const [aracMenu, setAracMenu] = useState<'' | 'sec' | 'tasi' | 'etiket'>('')
+  const aracRef = useDisariTik(!!aracMenu, () => setAracMenu(''))
+  const kap = useRef<HTMLDivElement>(null)
+  const listeRef = useRef<Liste | null>(null)
+  useEffect(() => { listeRef.current = liste }, [liste])
+
+  const git2 = useCallback((p: Record<string, string | number | undefined | null>, koru = true) => {
+    const yeni: Record<string, string> = koru ? Object.fromEntries(ara.entries()) : {}
+    for (const [k, v] of Object.entries(p)) { if (v === undefined || v === null || v === '') delete yeni[k]; else yeni[k] = String(v) }
+    setAra(yeni)
+  }, [ara, setAra])
+
+  // hesap değişince klasörler
+  const klasorleriYukle = useCallback((tazele = false) => {
+    if (!hesap) return
+    api.get<Klasor[]>(`/api/hesaplar/${hesap.id}/klasorler${tazele ? '?tazele=true' : ''}`).then(setKlasorler)
+      .catch(e => { setKlasorler([]); setHata(e.message) })
+  }, [hesap])
+  useEffect(() => { klasorleriYukle() }, [klasorleriYukle])
+
+  // hesap değişince ilk klasöre dön
+  const oncekiHesap = useRef(hesap?.id)
+  useEffect(() => {
+    if (oncekiHesap.current !== undefined && oncekiHesap.current !== hesap?.id) setAra({})
+    oncekiHesap.current = hesap?.id
+  }, [hesap?.id, setAra])
+
+  const listeyiYukle = useCallback(() => {
+    if (!hesap) return
+    setYukleniyor(true)
+    setHata('')
+    api.get<Liste>(`/api/hesaplar/${hesap.id}/mesajlar${q({ k: klasor, s: sayfa, q: arama, e: etiket })}`)
+      .then(setListe).catch(e => { setListe(null); setHata(e.message) }).finally(() => setYukleniyor(false))
+  }, [hesap, klasor, sayfa, arama, etiket])
+  useEffect(() => { listeyiYukle() }, [listeyiYukle])
+  useEffect(() => setAramaYazi(arama), [arama])
+  useEffect(() => { setSecim(new Set()); setSonSecilen(null) }, [hesap?.id, klasor, sayfa, arama, etiket])
+
+  useEffect(() => {
+    if (!hesap || !uid) { setMesaj(null); setModalda(false); return }
+    let iptal = false
+    api.get<Mesaj>(`/api/hesaplar/${hesap.id}/mesajlar/${uid}${q({ k: klasor })}`).then(m => {
+      if (iptal) return
+      setMesaj(m)
+      const x = listeRef.current?.mesajlar.find(y => String(y.uid) === uid)
+      if (x && !x.okundu && klasor === 'INBOX') okunmamisAzalt(hesap.id)
+      setListe(l => l && { ...l, mesajlar: l.mesajlar.map(y => String(y.uid) === uid ? { ...y, okundu: true } : y) })
+    }).catch(e => { if (!iptal) { setMesaj(null); hataBildir(e) } })
+    return () => { iptal = true }
+  }, [hesap, uid, klasor, okunmamisAzalt, hataBildir])
+
+  useEffect(() => { document.body.classList.remove('cekmece') }, [klasor, etiket, hesap?.id])
+
+  // ---- ayırıcı: sağda → genişlik, altta → yükseklik
+  const [olcu, setOlcu] = useState(() => ({ gen: Number(localStorage.getItem('lp_liste_gen')) || 0, yuk: Number(localStorage.getItem('lp_liste_yuk')) || 0 }))
+  const surukle = (e: React.PointerEvent<HTMLDivElement>) => {
+    const el = kap.current, ay = e.currentTarget
+    if (!el) return
+    e.preventDefault()
+    ay.setPointerCapture(e.pointerId)
+    ay.classList.add('aktif')
+    document.body.classList.add('suruklen')
+    const r = el.getBoundingClientRect(), yan = (el.querySelector('.yan') as HTMLElement).getBoundingClientRect().width
+    let son: number | null = null
+    const tasi = (ev: PointerEvent) => {
+      if (duzen === 'alt') { son = Math.round(Math.min(Math.max(ev.clientY - r.top, 100), r.height - 140)); el.style.setProperty('--liste-yuk', son + 'px') }
+      else { son = Math.round(Math.min(Math.max(ev.clientX - r.left - yan, 260), r.width - yan - 320)); el.style.setProperty('--liste-gen', son + 'px') }
+    }
+    const birak = () => {
+      ay.removeEventListener('pointermove', tasi); ay.removeEventListener('pointerup', birak); ay.removeEventListener('pointercancel', birak)
+      ay.classList.remove('aktif'); document.body.classList.remove('suruklen')
+      if (son !== null) {
+        const a = duzen === 'alt' ? 'yuk' : 'gen'
+        localStorage.setItem(`lp_liste_${a}`, String(son))
+        setOlcu(o => ({ ...o, [a]: son! }))
+      }
+    }
+    ay.addEventListener('pointermove', tasi); ay.addEventListener('pointerup', birak); ay.addEventListener('pointercancel', birak)
+  }
+  const olcuSifirla = () => {
+    const a = duzen === 'alt' ? 'yuk' : 'gen'
+    localStorage.removeItem(`lp_liste_${a}`)
+    setOlcu(o => ({ ...o, [a]: 0 }))
+    kap.current?.style.removeProperty(duzen === 'alt' ? '--liste-yuk' : '--liste-gen')
+  }
+  const duzenDegistir = () => {
+    const d: Duzen = duzen === 'sag' ? 'alt' : 'sag'
+    localStorage.setItem('lp_duzen', d)
+    setDuzen(d)
+  }
+
+  // ---- işlemler
+  const islem = async (govde: Record<string, unknown>, sonra?: () => void) => {
+    if (!hesap || !uid) return
+    try {
+      const r = await api.post<{ yazi?: string }>(`/api/hesaplar/${hesap.id}/mesajlar/${uid}/islem`, { klasor, ...govde })
+      if (r.yazi) bildir(`Davet yanıtlandı: ${r.yazi}`)
+      sonra?.()
+    } catch (e) { hataBildir(e) }
+  }
+  const listeden = (mesajSil: boolean) => {
+    if (mesajSil) setListe(l => l && { ...l, mesajlar: l.mesajlar.filter(y => String(y.uid) !== uid), toplam: l.toplam - 1 })
+    git2({ uid: null })
+  }
+  const etiketDegis = (eid: number, ekle: boolean) => islem({ islem: ekle ? 'etiket_ekle' : 'etiket_cikar', etiket: eid }, () => {
+    const anahtar = `lepus_e${eid}`
+    const yeni = (x: string[]) => ekle ? [...new Set([...x, anahtar])] : x.filter(a => a !== anahtar)
+    setMesaj(m => m && { ...m, etiketler: yeni(m.etiketler) })
+    setListe(l => l && { ...l, mesajlar: l.mesajlar.map(y => String(y.uid) === uid ? { ...y, etiketler: yeni(y.etiketler) } : y) })
+  })
+
+  const toplu = async (islemAd: string, uidler: number[], ek: Record<string, unknown> = {}, mesajYazi = '') => {
+    if (!hesap || !uidler.length) return
+    setAracMenu('')
+    try {
+      await api.post(`/api/hesaplar/${hesap.id}/toplu`, { klasor, uidler, islem: islemAd, ...ek })
+      const kume = new Set(uidler)
+      const gider = ['sil', 'arsiv', 'spam', 'tasi'].includes(islemAd)
+      setListe(l => {
+        if (!l) return l
+        if (gider) return { ...l, mesajlar: l.mesajlar.filter(m => !kume.has(m.uid)), toplam: l.toplam - uidler.length }
+        return { ...l, mesajlar: l.mesajlar.map(m => !kume.has(m.uid) ? m
+          : islemAd === 'okundu' || islemAd === 'okunmadi' ? { ...m, okundu: islemAd === 'okundu' }
+          : islemAd === 'etiket_ekle' ? { ...m, etiketler: [...new Set([...m.etiketler, `lepus_e${ek.etiket}`])] } : m) }
+      })
+      if (gider && uid && kume.has(Number(uid))) git2({ uid: null })
+      setSecim(new Set())
+      okunmamisYenile()
+      if (mesajYazi) bildir(mesajYazi)
+    } catch (e) { hataBildir(e) }
+  }
+
+  const etiketHarita = Object.fromEntries(etiketler.map(e => [e.anahtar, e]))
+  const seciliK = klasorler.find(k => k.ad === klasor)
+  let baslik = seciliK?.etiket || klasor
+  if (etiket && etiketHarita[etiket]) baslik += ' · ' + etiketHarita[etiket].ad
+
+  if (!hesap) return <div className="sayfa"><div className="kart">Posta hesabı yok ya da şifresi girilmemiş. <a href="/profil/hesaplar">Posta hesaplarım</a></div></div>
+
+  const stil = { ...(olcu.gen ? { '--liste-gen': olcu.gen + 'px' } : {}), ...(olcu.yuk ? { '--liste-yuk': olcu.yuk + 'px' } : {}) } as React.CSSProperties
+
+  return (
+    <div ref={kap} className={`posta ${duzen} ${uid ? 'mesaj-acik' : ''}`} style={stil}>
+      <aside className="yan">
+        <button className="hesap-baslik" style={{ ['--r' as string]: hesap.renk }} title="Hesabı sağ üstteki simgeden değiştirin"
+          onClick={() => (document.querySelector('.ust .avatar') as HTMLElement)?.click()}>
+          <span className="nokta" /><span className="ad">{hesap.email}</span>▾
+        </button>
+        <h4>Klasörler <button className="mini" onClick={() => setKlasorModal(true)} title="Klasör oluştur">+</button></h4>
+        {klasorler.map(k => (
+          <a key={k.ad} className={k.ad === klasor && !etiket ? 'secili' : ''} onClick={() => git2({ k: k.ad }, false)}>
+            {k.etiket}{k.ad === 'INBOX' && okunmamis[hesap.id] ? <span className="sayi">{okunmamis[hesap.id]}</span> : null}
+          </a>
+        ))}
+        <h4>Etiketler <button className="mini" onClick={() => setEtiketModal(true)} title="Etiket oluştur">+</button></h4>
+        {etiketler.length === 0 && <span className="ipucu" style={{ padding: '4px 26px', display: 'block' }}>Henüz etiket yok</span>}
+        {etiketler.map(e => (
+          <a key={e.id} className={etiket === e.anahtar ? 'secili' : ''} onClick={() => git2({ k: klasor, e: e.anahtar }, false)}>
+            <span className="etiket-nokta" style={{ background: e.renk }} />{e.ad}
+          </a>
+        ))}
+        <h4 />
+        <a onClick={() => git('/kurallar')}>⚙ Kurallar</a>
+        <a onClick={() => { klasorleriYukle(true); listeyiYukle(); okunmamisYenile() }}>↻ Yenile</a>
+        {seciliK && !seciliK.tur && (
+          <button className="yan-dugme kirmizi" onClick={async () => {
+            if (!confirm(`${baslik} klasörü silinsin mi? Klasör boş olmalı.`)) return
+            try { await api.del(`/api/hesaplar/${hesap.id}/klasorler${q({ k: klasor })}`); bildir('Klasör silindi.'); git2({}, false); klasorleriYukle(true) }
+            catch (e) { hataBildir(e) }
+          }}>🗑 Bu klasörü sil</button>
+        )}
+      </aside>
+
+      <section className={`liste ${duzen === 'sag' ? 'dar' : ''}`}>
+        {(() => {
+          const gorunen = liste?.mesajlar ?? []
+          const n = secim.size
+          const secili = [...secim]
+          const arsivVar = klasorler.some(x => x.tur === 'arsiv') && seciliK?.tur !== 'arsiv'
+          const spamVar = klasorler.some(x => x.tur === 'spam') && seciliK?.tur !== 'spam'
+          const dugme = (ad: SimgeAd, baslik: string, f: () => void) => <button className="ac-btn" title={baslik} onClick={f}><Simge ad={ad} /></button>
+          const ilk = liste ? (liste.sayfa - 1) * 50 + 1 : 0
+          return (
+            <div className="arac-satir" ref={aracRef}>
+              <div className="acilir">
+                <button className="ac-btn sec-btn" title="Seç" onClick={() => setAracMenu(m => m === 'sec' ? '' : 'sec')}>
+                  <span className={'kutu' + (n ? ' dolu' : '')}>{n ? (n === gorunen.length ? '✓' : '–') : ''}</span><span className="ok">▾</span>
+                </button>
+                {aracMenu === 'sec' && <div className="acilir-menu">
+                  <button onClick={() => { setSecim(new Set(gorunen.map(m => m.uid))); setAracMenu('') }}>Tümü</button>
+                  <button onClick={() => { setSecim(new Set()); setAracMenu('') }}>Hiçbiri</button>
+                  <button onClick={() => { setSecim(new Set(gorunen.filter(m => m.okundu).map(m => m.uid))); setAracMenu('') }}>Okunmuşlar</button>
+                  <button onClick={() => { setSecim(new Set(gorunen.filter(m => !m.okundu).map(m => m.uid))); setAracMenu('') }}>Okunmamışlar</button>
+                </div>}
+              </div>
+              <span className="ac-ay" />
+              {n > 0 ? <>
+                <span className="secili-sayi">{n} seçili</span>
+                {dugme('sil', seciliK?.tur === 'cop' ? 'Kalıcı sil' : 'Sil', () => {
+                  if (seciliK?.tur === 'cop' && !confirm(`${n} posta kalıcı olarak silinsin mi?`)) return
+                  toplu('sil', secili, {}, `${n} posta silindi.`)
+                })}
+                {arsivVar && dugme('arsiv', 'Arşivle', () => toplu('arsiv', secili, {}, `${n} posta arşivlendi.`))}
+                {dugme('zarfacik', 'Okundu işaretle', () => toplu('okundu', secili))}
+                {dugme('zarf', 'Okunmadı işaretle', () => toplu('okunmadi', secili))}
+                <div className="acilir">
+                  {dugme('klasor', 'Taşı', () => setAracMenu(m => m === 'tasi' ? '' : 'tasi'))}
+                  {aracMenu === 'tasi' && <div className="acilir-menu">
+                    {klasorler.filter(x => x.ad !== klasor).map(x => <button key={x.ad} onClick={() => toplu('tasi', secili, { hedef: x.ad }, `${n} posta taşındı: ${x.etiket}`)}>{x.etiket}</button>)}
+                  </div>}
+                </div>
+                <div className="acilir">
+                  {dugme('etiket', 'Etiket ekle', () => setAracMenu(m => m === 'etiket' ? '' : 'etiket'))}
+                  {aracMenu === 'etiket' && <div className="acilir-menu">
+                    {etiketler.map(e => <button key={e.id} onClick={() => toplu('etiket_ekle', secili, { etiket: e.id }, `Etiket eklendi: ${e.ad}`)}><span className="etiket-nokta" style={{ background: e.renk }} />{e.ad}</button>)}
+                    <button onClick={() => { setAracMenu(''); setEtiketModal(true) }}>+ Yeni etiket</button>
+                  </div>}
+                </div>
+                {spamVar && dugme('spam', 'İstenmeyen olarak işaretle', () => toplu('spam', secili, {}, `${n} posta İstenmeyen klasörüne taşındı.`))}
+              </> : dugme('yenile', 'Yenile', () => { listeyiYukle(); okunmamisYenile() })}
+              <span className="ac-bos" />
+              <form className="ac-ara" onSubmit={e => { e.preventDefault(); git2({ q: aramaYazi.trim(), s: null, uid: null }) }}>
+                <input type="search" value={aramaYazi} onChange={e => setAramaYazi(e.target.value)} placeholder={`Ara: ${baslik}`} />
+              </form>
+              <button className={`btn kucuk ${konuGrup ? 'aktif' : ''}`} title="Aynı konudaki iletileri grupla" onClick={() => {
+                localStorage.setItem('lp_konu', konuGrup ? 'kapali' : 'acik'); setKonuGrup(!konuGrup)
+              }}>☰ Konu</button>
+              <button className="btn kucuk duzen-btn" onClick={duzenDegistir} title="Okuma bölmesi: sağda / altta">{duzen === 'alt' ? '⬒ Altta' : '◨ Sağda'}</button>
+              {liste && <span className="ac-sayfa">
+                <span className="ac-sayfa-yazi">{yukleniyor ? '…' : liste.toplam ? `${ilk}–${ilk + gorunen.length - 1} / ${liste.toplam}` : '0'}</span>
+                <button className="ac-btn kucuk-ok" disabled={liste.sayfa <= 1} title="Daha yeni" onClick={() => git2({ s: liste.sayfa - 1, uid: null })}>‹</button>
+                <button className="ac-btn kucuk-ok" disabled={liste.sayfa >= liste.sayfa_sayisi} title="Daha eski" onClick={() => git2({ s: liste.sayfa + 1, uid: null })}>›</button>
+              </span>}
+            </div>
+          )
+        })()}
+        {hata && <div className="hata-kutu">{hata}</div>}
+        <div className="mesajlar">
+          {liste && konuGruplari(liste.mesajlar, konuGrup).map(g => {
+            const acik = acikGruplar.has(g.anahtar) || g.iletiler.some(m => String(m.uid) === uid && m !== g.iletiler[0])
+            const satir = (m: MesajOzet, alt = false, sayi = 0) => {
+              const kim = (seciliK?.tur === 'gonderilen' || seciliK?.tur === 'taslak') ? m.kime : m.kimden
+              const isaretli = secim.has(m.uid)
+              const sec = (e: React.MouseEvent) => {
+                e.stopPropagation()
+                const uidler = (sayi > 1 && !acik ? g.iletiler : [m]).map(x => x.uid)
+                setSecim(x => {
+                  const y = new Set(x)
+                  if (e.shiftKey && sonSecilen !== null && liste) {
+                    const sira = liste.mesajlar.map(x => x.uid)
+                    const [a, b] = [sira.indexOf(sonSecilen), sira.indexOf(m.uid)].sort((p, r) => p - r)
+                    if (a >= 0) sira.slice(a, b + 1).forEach(u => y.add(u))
+                  } else uidler.forEach(u => isaretli ? y.delete(u) : y.add(u))
+                  return y
+                })
+                setSonSecilen(m.uid)
+              }
+              return (
+                <div key={m.uid} className={`ls ${m.okundu ? '' : 'yeni'} ${String(m.uid) === uid ? 'acik' : ''} ${isaretli ? 'isaretli' : ''} ${alt ? 'konu-alt' : ''}`}
+                  onClick={() => git2({ uid: m.uid })}>
+                  <span className={'kutu' + (isaretli ? ' dolu' : '')} onClick={sec} role="checkbox" aria-checked={isaretli}>{isaretli ? '✓' : ''}</span>
+                  <span className="av" style={{ background: kisiRengi(kim) }}>{basHarfler(kim)}</span>
+                  <span className="kim">
+                    {sayi > 1 && <button className="konu-say" title={acik ? 'Daralt' : 'Konudaki iletileri göster'} onClick={e => {
+                      e.stopPropagation()
+                      setAcikGruplar(x => { const y = new Set(x); if (acik) y.delete(g.anahtar); else y.add(g.anahtar); return y })
+                    }}>{acik ? '▾' : '▸'} {sayi}</button>}
+                    {kim}
+                  </span>
+                  <span className="ko">
+                    {m.etiketler.filter(a => etiketHarita[a]).map(a => <span key={a} className="etiket" style={{ ['--r' as string]: etiketHarita[a].renk }}>{etiketHarita[a].ad}</span>)}
+                    <b>{m.konu}</b>{m.onizleme && <i> — {m.onizleme}</i>}
+                  </span>
+                  <span className="sag">
+                    {m.yanitlandi && <span title="Yanıtlandı"><Simge ad="yanitla" boy={14} /></span>}
+                    {m.davet && <span title="Takvim daveti"><Simge ad="takvim" boy={14} /></span>}
+                    {m.ekli && <span title="Ekli"><Simge ad="ek" boy={14} /></span>}
+                    <span className="tr">{kisaTarih(m.tarih)}</span>
+                  </span>
+                  <span className="hizli" onClick={e => e.stopPropagation()}>
+                    {klasorler.some(x => x.tur === 'arsiv') && seciliK?.tur !== 'arsiv' &&
+                      <button title="Arşivle" onClick={() => toplu('arsiv', [m.uid], {}, 'Arşivlendi.')}><Simge ad="arsiv" /></button>}
+                    <button title="Sil" onClick={() => {
+                      if (seciliK?.tur === 'cop' && !confirm('Posta kalıcı olarak silinsin mi?')) return
+                      toplu('sil', [m.uid], {}, 'Silindi.')
+                    }}><Simge ad="sil" /></button>
+                    <button title={m.okundu ? 'Okunmadı işaretle' : 'Okundu işaretle'} onClick={() => toplu(m.okundu ? 'okunmadi' : 'okundu', [m.uid])}>
+                      <Simge ad={m.okundu ? 'zarf' : 'zarfacik'} /></button>
+                  </span>
+                </div>
+              )
+            }
+            const bas = { ...g.iletiler[0], okundu: g.iletiler.every(m => m.okundu), ekli: g.iletiler.some(m => m.ekli) }
+            return [satir(bas, false, g.iletiler.length), ...(acik ? g.iletiler.slice(1).map(m => satir(m, true)) : [])]
+          })}
+          {liste && liste.mesajlar.length === 0 && <p className="bos-yazi">{arama || etiket ? 'Sonuç yok.' : 'Bu klasör boş.'}</p>}
+        </div>
+      </section>
+
+      <div className="ayirici" onPointerDown={surukle} onDoubleClick={olcuSifirla} title="Sürükleyerek boyutlandırın · çift tık: varsayılan" />
+
+      {modalda && <div className="perde" onClick={() => setModalda(false)} />}
+      <section className={`okuma ${modalda ? 'modalda' : ''}`}>
+        {mesaj ? (
+          <MesajGorunumu mesaj={mesaj} hid={hesap.id} klasor={klasor} klasorler={klasorler} geri={() => git2({ uid: null })}
+            modalAc={() => setModalda(true)} modalKapat={() => setModalda(false)} etiketDegis={etiketDegis}
+            islem={islem} listeden={listeden} yeniEtiket={() => setEtiketModal(true)} />
+        ) : uid ? <div className="bos">Yükleniyor…</div> : <div className="bos">Okumak için bir mesaj seçin</div>}
+      </section>
+
+      {klasorModal && <KlasorModal hid={hesap.id} klasorler={klasorler} kapat={() => setKlasorModal(false)}
+        tamam={ad => { setKlasorModal(false); klasorleriYukle(true); git2({ k: ad }, false) }} />}
+      {etiketModal && <EtiketModal kapat={() => setEtiketModal(false)} yenile={etiketleriYenile} />}
+    </div>
+  )
+}
+
+// ---------------------------------------------------------------- mesaj
+interface MesajProps {
+  mesaj: Mesaj; hid: number; klasor: string; klasorler: Klasor[]
+  geri: () => void; modalAc: () => void; modalKapat: () => void
+  etiketDegis: (eid: number, ekle: boolean) => void
+  islem: (g: Record<string, unknown>, sonra?: () => void) => Promise<void>
+  listeden: (sil: boolean) => void
+  yeniEtiket: () => void
+}
+
+function MesajGorunumu({ mesaj, hid, klasor, klasorler, geri, modalAc, modalKapat, etiketDegis, islem, listeden, yeniEtiket }: MesajProps) {
+  const { etiketler, bildir } = useDurum()
+  const git = useNavigate()
+  const [menu, setMenu] = useState<'' | 'tasi' | 'etiket'>('')
+  const ref = useDisariTik(!!menu, () => setMenu(''))
+  const harita = Object.fromEntries(etiketler.map(e => [e.anahtar, e]))
+  const yaz = (mod: string) => git(`/yaz${q({ h: hid, k: klasor, uid: mesaj.uid, mod })}`)
+  const iframe = useRef<HTMLIFrameElement>(null)
+  const [yz, setYz] = useState<YzSonuc | null>(null)
+  const [gorevAc, setGorevAc] = useState(false)
+  useEffect(() => setYz(null), [mesaj.uid, klasor])
+
+  return (
+    <>
+      <div className="okuma-ust">
+        <button className="btn kucuk geri" onClick={geri} style={{ marginBottom: 10 }}>‹ Geri</button>
+        <h2>{mesaj.konu}</h2>
+        {mesaj.etiketler.length > 0 && (
+          <div className="etiketler">
+            {mesaj.etiketler.filter(a => harita[a]).map(a => (
+              <button key={a} className="etiket" style={{ ['--r' as string]: harita[a].renk }} title="Etiketi kaldır"
+                onClick={() => etiketDegis(harita[a].id, false)}>{harita[a].ad} ✕</button>
+            ))}
+          </div>
+        )}
+        <div className="bilgi">
+          <div><b>Kimden:</b> {mesaj.kimden}</div>
+          <div><b>Kime:</b> {mesaj.kime}</div>
+          {mesaj.cc && <div><b>Bilgi:</b> {mesaj.cc}</div>}
+          {mesaj.tarih && <div><b>Tarih:</b> {new Date(mesaj.tarih).toLocaleString('tr-TR')}</div>}
+        </div>
+        <div className="araclar" ref={ref}>
+          <button className="btn modal-kapat" onClick={modalKapat} title="Kapat (Esc)">✕ Kapat</button>
+          {klasorler.find(x => x.ad === klasor)?.tur === 'taslak'
+            ? <button className="btn ana" onClick={() => git(`/yaz${q({ h: hid, k: klasor, taslak: mesaj.uid })}`)}>✎ Düzenle</button>
+            : <>
+              <button className="btn ana" onClick={() => yaz('yanitla')}>↩ Yanıtla</button>
+              <button className="btn" onClick={() => yaz('tumu')}>↩↩ Tümü</button>
+              <button className="btn" onClick={() => yaz('ilet')}>↪ İlet</button>
+            </>}
+          <YzMenusu mesaj={mesaj} hid={hid} klasor={klasor} sonuc={setYz} />
+          <button className="btn" title="Bu postadan görev oluştur" onClick={() => setGorevAc(true)}>✓ Görev</button>
+          <div className="acilir">
+            <button className="btn" onClick={() => setMenu(m => m === 'tasi' ? '' : 'tasi')}>📁 Taşı</button>
+            {menu === 'tasi' && (
+              <div className="acilir-menu">
+                {klasorler.filter(k => k.ad !== klasor).map(k => (
+                  <button key={k.ad} onClick={() => islem({ islem: 'tasi', hedef: k.ad }, () => { setMenu(''); modalKapat(); bildir(`Taşındı: ${k.etiket}`); listeden(true) })}>{k.etiket}</button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div className="acilir">
+            <button className="btn" onClick={() => setMenu(m => m === 'etiket' ? '' : 'etiket')}>🏷 Etiket</button>
+            {menu === 'etiket' && (
+              <div className="acilir-menu">
+                {etiketler.filter(e => !mesaj.etiketler.includes(e.anahtar)).map(e => (
+                  <button key={e.id} onClick={() => { setMenu(''); etiketDegis(e.id, true) }}><span className="etiket-nokta" style={{ background: e.renk }} />{e.ad}</button>
+                ))}
+                <button onClick={() => { setMenu(''); yeniEtiket() }}>+ Yeni etiket</button>
+              </div>
+            )}
+          </div>
+          <button className="btn modal-ac" onClick={modalAc} title="Büyük pencerede aç">⤢</button>
+          <button className="btn" title="Okunmadı yap" onClick={() => islem({ islem: 'okunmadi' }, () => { bildir('Okunmadı işaretlendi.'); listeden(false) })}>●</button>
+          <button className="btn kirmizi" onClick={() => confirm('Mesaj çöpe taşınsın mı?') && islem({ islem: 'sil' }, () => { modalKapat(); bildir('Çöpe taşındı.'); listeden(true) })}>Sil</button>
+        </div>
+      </div>
+      {gorevAc && <GorevModal kapat={() => setGorevAc(false)} degisti={() => bildir('Yapılacaklara eklendi.')} ilk={{
+        baslik: mesaj.konu.replace(/^((re|fwd?|ynt|ilt)\s*:\s*)+/i, ''), posta_hesap_id: hid, posta_klasor: klasor, posta_uid: mesaj.uid,
+        posta_konu: mesaj.konu, posta_kimden: mesaj.kimden.replace(/\s*<[^>]*>/, '') || mesaj.kimden,
+        tarih: new Date().toLocaleDateString('sv-SE') }} />}
+      {yz && <div className={'yz-sonuc' + (yz.hata ? ' hata' : '')}><b>{yz.baslik}</b><button className="mini" onClick={() => setYz(null)} title="Kapat">✕</button><div>{yz.metin}</div></div>}
+      {mesaj.davetler.map((d, i) => (
+        <div key={i} className="davet">
+          <b>📅 {d.yontem === 'CANCEL' && 'İPTAL: '}{d.baslik}</b>
+          <div>{d.zaman}{d.yer && ` · ${d.yer}`}</div>
+          {d.duzenleyen && <div className="ipucu">Düzenleyen: {d.duzenleyen}</div>}
+          <div className="araclar">
+            {d.yontem === 'REQUEST' && <>
+              <button className="btn ana kucuk" onClick={() => islem({ islem: 'ACCEPTED' })}>✓ Katılıyorum</button>
+              <button className="btn kucuk" onClick={() => islem({ islem: 'TENTATIVE' })}>? Belki</button>
+              <button className="btn kucuk kirmizi" onClick={() => islem({ islem: 'DECLINED' })}>✕ Katılmıyorum</button>
+            </>}
+            <button className="btn kucuk" onClick={() => git('/takvim')}>Takvimde gör</button>
+          </div>
+        </div>
+      ))}
+      {mesaj.ekler.length > 0 && (
+        <div className="ekler">
+          {mesaj.ekler.map(e => (
+            <a key={e.i} className="ek" href={`/api/hesaplar/${hid}/mesajlar/${mesaj.uid}/ekler/${e.i}${q({ k: klasor })}`}>
+              📎 {e.ad} <span className="ipucu">{boyut(e.boyut)}</span></a>
+          ))}
+        </div>
+      )}
+      <div className="govde">
+        {mesaj.html
+          ? <iframe ref={iframe} sandbox="allow-same-origin allow-popups allow-popups-to-escape-sandbox" srcDoc={mesaj.html} title="İleti"
+              onLoad={() => { try { const f = iframe.current!; f.style.height = (f.contentDocument!.body.scrollHeight + 30) + 'px' } catch { /* boyut alınamadı */ } }} />
+          : <pre>{mesaj.duz}</pre>}
+      </div>
+    </>
+  )
+}
+
+// ---------------------------------------------------------------- klasör + etiket modalları
+function KlasorModal({ hid, klasorler, kapat, tamam }: { hid: number; klasorler: Klasor[]; kapat: () => void; tamam: (ad: string) => void }) {
+  const { hataBildir, bildir } = useDurum()
+  const [ad, setAd] = useState('')
+  const [ust, setUst] = useState('')
+  return (
+    <Modal baslik="Yeni klasör" kapat={kapat}>
+      <form onSubmit={async e => {
+        e.preventDefault()
+        try { const r = await api.post<{ ad: string }>(`/api/hesaplar/${hid}/klasorler`, { ad, ust }); bildir('Klasör oluşturuldu.'); tamam(r.ad) }
+        catch (x) { hataBildir(x) }
+      }}>
+        <div className="alan"><label>Klasör adı</label><input value={ad} onChange={e => setAd(e.target.value)} required maxLength={60} autoFocus /></div>
+        <div className="alan" style={{ marginTop: 10 }}><label>Üst klasör</label>
+          <select value={ust} onChange={e => setUst(e.target.value)}>
+            <option value="">(Ana düzey)</option>
+            {klasorler.filter(k => k.tur !== 'cop').map(k => <option key={k.ad} value={k.ad}>{k.etiket}</option>)}
+          </select></div>
+        <div className="butonlar"><button type="button" className="btn" onClick={kapat}>Vazgeç</button><button className="btn ana">Oluştur</button></div>
+      </form>
+    </Modal>
+  )
+}
+
+export function EtiketModal({ kapat, yenile }: { kapat: () => void; yenile: () => Promise<void> }) {
+  const { etiketler, hataBildir } = useDurum()
+  const [ad, setAd] = useState('')
+  const [renk, setRenk] = useState('#f59e0b')
+  return (
+    <Modal baslik="Etiketler" kapat={kapat}>
+      <form style={{ display: 'flex', gap: 8, alignItems: 'flex-end' }} onSubmit={async e => {
+        e.preventDefault()
+        try { await api.post('/api/etiketler', { ad, renk }); setAd(''); await yenile() } catch (x) { hataBildir(x) }
+      }}>
+        <div className="alan" style={{ flex: 1 }}><label>Yeni etiket</label><input value={ad} onChange={e => setAd(e.target.value)} required maxLength={40} placeholder="ör. Acil, Müşteri, Fatura" autoFocus /></div>
+        <div className="alan"><label>Renk</label><input type="color" value={renk} onChange={e => setRenk(e.target.value)} style={{ width: 50, height: 38, padding: 2 }} /></div>
+        <button className="btn ana">Ekle</button>
+      </form>
+      {etiketler.map(e => (
+        <div key={e.id} className="satir">
+          <span className="etiket" style={{ ['--r' as string]: e.renk }}>{e.ad}</span><span style={{ flex: 1 }} />
+          <button className="btn kucuk kirmizi" onClick={async () => {
+            if (!confirm(`${e.ad} etiketi silinsin mi?`)) return
+            try { await api.del(`/api/etiketler/${e.id}`); await yenile() } catch (x) { hataBildir(x) }
+          }}>Sil</button>
+        </div>
+      ))}
+      <p className="ipucu">Etiketler posta sunucusunda iletinin üzerinde saklanır; tüm posta hesaplarınızda kullanılabilir.</p>
+      <div className="butonlar"><button className="btn" onClick={kapat}>Kapat</button></div>
+    </Modal>
+  )
+}
+
+// Konu gruplaması: Re:/Fw:/YNT:/İLT: önekleri atılmış konuya göre, sayfadaki iletiler birleştirilir.
+const ONEK = /^\s*((re|fw|fwd|ynt|yan|ilt|i̇lt|cevap|aw|wg|tr)\s*(\[\d+\])?\s*:\s*)+/i
+export const konuAnahtari = (k: string) => k.replace(ONEK, '').replace(/\s+/g, ' ').trim().toLocaleLowerCase('tr')
+function konuGruplari(mesajlar: MesajOzet[], acik: boolean) {
+  if (!acik) return mesajlar.map(m => ({ anahtar: 'u' + m.uid, iletiler: [m] }))
+  const gruplar = new Map<string, MesajOzet[]>()
+  for (const m of mesajlar) {
+    const a = konuAnahtari(m.konu || '') || 'u' + m.uid
+    gruplar.set(a, [...(gruplar.get(a) || []), m])
+  }
+  return [...gruplar].map(([anahtar, iletiler]) => ({ anahtar, iletiler }))
+}

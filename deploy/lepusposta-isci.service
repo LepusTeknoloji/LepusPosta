@@ -1,0 +1,24 @@
+[Unit]
+Description=LepusPosta arka plan işçisi (kurallar, takvim davetleri)
+After=network.target postgresql.service
+
+[Service]
+User=lepusposta
+Group=lepusposta
+WorkingDirectory=/var/www/lepusposta/app/backend
+EnvironmentFile=/var/www/lepusposta/env
+# Aynı anda 16 hesap; her biri bir DB bağlantısı tutar
+Environment=LEPUSPOSTA_ISCI_PARALEL=16 LEPUSPOSTA_DB_HAVUZ=20
+Restart=always
+RestartSec=10
+ExecStart=/var/www/lepusposta/venv/bin/python -m lepusposta.isci
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=full
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+LockPersonality=true
+
+[Install]
+WantedBy=multi-user.target

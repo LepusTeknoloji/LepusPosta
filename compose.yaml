@@ -1,0 +1,52 @@
+# Lepus Posta: docker compose up -d   (copy .env.example to .env first)
+name: lepusposta
+
+services:
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: lepusposta
+      POSTGRES_DB: lepusposta
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    volumes:
+      - db:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lepusposta -d lepusposta"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  app:
+    build: .
+    image: lepusposta:latest
+    restart: unless-stopped
+    env_file: .env
+    environment:
+      LEPUSPOSTA_DB: postgresql://lepusposta:${POSTGRES_PASSWORD}@db/lepusposta
+    ports:
+      - "${LEPUSPOSTA_BIND:-127.0.0.1}:${LEPUSPOSTA_PORT:-8055}:8055"
+    volumes:
+      - data:/data            # encryption keys: back this up together with the database
+    depends_on:
+      db:
+        condition: service_healthy
+
+  worker:
+    image: lepusposta:latest
+    restart: unless-stopped
+    command: ["python", "-m", "lepusposta.isci"]
+    healthcheck:
+      disable: true
+    env_file: .env
+    environment:
+      LEPUSPOSTA_DB: postgresql://lepusposta:${POSTGRES_PASSWORD}@db/lepusposta
+    volumes:
+      - data:/data
+    depends_on:
+      app:
+        condition: service_healthy
+
+volumes:
+  db:
+  data:
