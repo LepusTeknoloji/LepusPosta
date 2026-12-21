@@ -213,3 +213,12 @@ Contact us at [lepusteknoloji.com](https://lepusteknoloji.com).
 ---
 
 Made by [Lepus Teknoloji](https://lepusteknoloji.com).
+
+## Add-on modules
+
+Lepus Posta can load separately sold add-on modules. Their code is not part of this repository.
+Copy a module's folder into the module directory (`LEPUSPOSTA_MODUL_DIZINI`, default `<data>/moduller`,
+i.e. `/data/moduller` in Docker), restart the app and the worker, then enter the licence key under
+**Yönetim › Ek modüller**. Until a valid key is entered the module stays off: its API answers 404, it has no menu
+entry and its database tables are not created. A module can also be installed as a Python package that
+declares the `lepusposta.moduller` entry point. See `backend/lepusposta/moduller.py` for the module contract.

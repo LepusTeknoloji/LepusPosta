@@ -13,4 +13,6 @@ OTURUM_GUN = 30          # "beni hatırla": kullandıkça yenilenir
 KISA_OTURUM_SAAT = 12    # işaretsiz giriş
 # Bildirim e-postalarındaki bağlantılar için (ör. https://mail.example.com)
 ADRES = os.environ.get("LEPUSPOSTA_ADRES", "").rstrip("/")
+# Ek modüllerin kurulduğu klasör (boşsa VERI/moduller); bkz. moduller.py
+MODUL_DIZINI = os.environ.get("LEPUSPOSTA_MODUL_DIZINI", "")
 FRONTEND_DIST = Path(os.environ.get("LEPUSPOSTA_FRONTEND") or KOK.parent / "frontend" / "dist")

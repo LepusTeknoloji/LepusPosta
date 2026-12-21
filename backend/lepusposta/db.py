@@ -48,17 +48,19 @@ def calistir(sql: str, p=()) -> int:
         return c.execute(sql, p).rowcount
 
 
-def goc() -> list[str]:
-    """Uygulanmamış göçleri sırayla uygular. Aynı anda iki süreç çalışırsa kilit bekler."""
+def goc(klasor: Path | None = None, onek: str = "") -> list[str]:
+    """Uygulanmamış göçleri sırayla uygular. Aynı anda iki süreç çalışırsa kilit bekler.
+    Ek modüller kendi klasörlerini onek ile verir (ör. "modul:crm/"); kayıtlar ana göçlerle karışmaz."""
     uygulanan = []
     with baglanti() as c:
         c.execute("SELECT pg_advisory_xact_lock(724001)")
         c.execute("CREATE TABLE IF NOT EXISTS sema_gocleri (ad text PRIMARY KEY, zaman timestamptz NOT NULL DEFAULT now())")
         var = {r["ad"] for r in c.execute("SELECT ad FROM sema_gocleri")}
-        for dosya in sorted(GOC_KLASORU.glob("*.sql")):
-            if dosya.name in var:
+        for dosya in sorted((klasor or GOC_KLASORU).glob("*.sql")):
+            ad = onek + dosya.name
+            if ad in var:
                 continue
             c.execute(dosya.read_text(encoding="utf-8"))
-            c.execute("INSERT INTO sema_gocleri (ad) VALUES (%s)", (dosya.name,))
-            uygulanan.append(dosya.name)
+            c.execute("INSERT INTO sema_gocleri (ad) VALUES (%s)", (ad,))
+            uygulanan.append(ad)
     return uygulanan

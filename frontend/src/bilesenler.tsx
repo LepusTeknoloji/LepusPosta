@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { api, basHarfler, kisiRengi, type Oneri } from './api'
 import { useDurum } from './durum'
+import { useModuller } from './moduller'
 import { Simge } from './simge'
 
 // ---------------------------------------------------------------- dışarı tıklayınca kapat
@@ -24,6 +25,7 @@ export function UstCubuk({ menuDugmesi }: { menuDugmesi?: boolean }) {
   const [menu, setMenu] = useState(false)
   const ref = useDisariTik(menu, () => setMenu(false))
   const yer = useLocation()
+  const moduller = useModuller()
   useEffect(() => setMenu(false), [yer.pathname, yer.search])
   if (!kullanici) return null
   return (
@@ -38,6 +40,9 @@ export function UstCubuk({ menuDugmesi }: { menuDugmesi?: boolean }) {
         <NavLink to="/adres-defteri" title="Adres defteri"><Simge ad="rehber" /><span className="nav-yazi">Adres defteri</span></NavLink>
         <NavLink to="/ajanlar" title="Ajanlar"><Simge ad="ajan" /><span className="nav-yazi">Ajanlar</span>
           {onaySayi > 0 && <span className="nav-rozet" title="Onayınızı bekleyen işler">{onaySayi}</span>}</NavLink>
+        {moduller.flatMap(m => m.menu.map(o => (
+          <NavLink key={m.ad + o.yol} to={o.yol} title={o.baslik}><span aria-hidden="true">{o.simge ?? '◆'}</span><span className="nav-yazi">{o.baslik}</span></NavLink>
+        )))}
         <NavLink to="/yaz" className="yaz-btn" title="Yeni ileti"><Simge ad="kalem" /><span className="nav-yazi">Yeni</span></NavLink>
       </nav>
       <div className="sag" ref={ref}>
@@ -83,6 +88,7 @@ function KullaniciMenusu({ kapat }: { kapat: () => void }) {
       <button className="km-satir" onClick={() => git('/profil/yapay-zeka')}>✨ Yapay zekâ anahtarım</button>
       <button className="km-satir" onClick={() => git('/adres-defteri')}>📇 Adres defteri</button>
       {kullanici.rol === 'yonetici' && <button className="km-satir" onClick={() => git('/yonetim')}>🛡 Yönetim</button>}
+      {kullanici.rol === 'yonetici' && <button className="km-satir" onClick={() => git('/yonetim/moduller')}>🧩 Ek modüller</button>}
       <button className="km-satir kirmizi" onClick={() => { kapat(); cikis() }}>⎋ Çıkış</button>
     </div>
   )
