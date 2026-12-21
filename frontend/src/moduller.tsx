@@ -1,8 +1,11 @@
 // Ek modüller: ana koda girmeden ayrı kurulan, lisansla açılan paketler.
-// Modül kendi ön yüzünü tek bir ES modülü (index.js) olarak getirir: export default function bagla(el, baglam) { ...; return kapat }
+// Modül kendi ön yüzünü bir ES modülü (index.js) olarak getirir: export default function bagla(el, baglam) { ... }
+//   Dönüş: kapat() ya da { kapat(), guncelle(yol, arama) }. guncelle varsa adres değişince modül yeniden kurulmaz, yalnız bu çağrılır.
+//   export const tamSayfa = true: modül posta ekranı gibi tüm genişliği kullanır.
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api, q } from './api'
+import { dil } from './dil'
 import { useDurum } from './durum'
 
 export interface ModulOzet { ad: string; baslik: string; surum: string; menu: { baslik: string; yol: string; simge?: string }[]; on_yuz: string | null }
@@ -19,7 +22,8 @@ export function useModuller(): ModulOzet[] {
   return m
 }
 
-type Bagla = (el: HTMLElement, baglam: Record<string, unknown>) => void | (() => void)
+interface Kurulu { kapat?: () => void; guncelle?: (yol: string, arama: string) => void }
+type Bagla = (el: HTMLElement, baglam: Record<string, unknown>) => void | (() => void) | Kurulu
 
 export function ModulSayfasi() {
   const { ad = '' } = useParams()
@@ -29,25 +33,42 @@ export function ModulSayfasi() {
   const moduller = useModuller()
   const kap = useRef<HTMLDivElement>(null)
   const [hata, setHata] = useState('')
+  const [tam, setTam] = useState(false)
+  const [kurulum, setKurulum] = useState(0)        // guncelle() vermeyen modülü adres değişince yeniden kurmak için
   const m = moduller.find(x => x.ad === ad)
   const altYol = yer.pathname.slice(`/m/${ad}`.length) || '/'
+  const kurulu = useRef<Kurulu | null>(null)
+  const simdi = useRef({ yol: altYol, arama: yer.search, git, kullanici })
+  simdi.current = { yol: altYol, arama: yer.search, git, kullanici }
+  const verilen = useRef('')                       // modülün bildiği adres
 
   useEffect(() => {
     if (!m?.on_yuz || !kap.current) return
-    let kapat: void | (() => void)
     let iptal = false
     const el = kap.current
-    import(/* @vite-ignore */ m.on_yuz).then((mod: { default: Bagla }) => {
+    setHata('')
+    import(/* @vite-ignore */ m.on_yuz).then((mod: { default: Bagla; tamSayfa?: boolean }) => {
       if (iptal) return
-      kapat = mod.default(el, { api, q, kullanici, bildir, hataBildir, yol: altYol, arama: yer.search,
-        git: (y: string) => git(`/m/${ad}${y}`) })
+      setTam(!!mod.tamSayfa)
+      const { yol, arama, kullanici } = simdi.current
+      verilen.current = yol + arama
+      const r = mod.default(el, { api, q, kullanici, bildir, hataBildir, dil, yol, arama,
+        git: (y: string) => simdi.current.git(`/m/${ad}${y}`) })
+      kurulu.current = typeof r === 'function' ? { kapat: r } : r ?? {}
     }).catch(e => setHata(`Modül yüklenemedi: ${e instanceof Error ? e.message : e}`))
-    return () => { iptal = true; if (typeof kapat === 'function') kapat(); el.replaceChildren() }
-  }, [m?.on_yuz, ad, altYol, yer.search, kullanici, bildir, hataBildir, git])
+    return () => { iptal = true; kurulu.current?.kapat?.(); kurulu.current = null; el.replaceChildren() }
+  }, [m?.on_yuz, ad, kurulum, bildir, hataBildir])
+
+  useEffect(() => {
+    if (!kurulu.current || verilen.current === altYol + yer.search) return
+    verilen.current = altYol + yer.search
+    if (kurulu.current.guncelle) kurulu.current.guncelle(altYol, yer.search)
+    else setKurulum(n => n + 1)
+  }, [altYol, yer.search])
 
   if (!moduller.length) return <div className="sayfa" />
   if (!m) return <div className="sayfa"><div className="kart">Bu modül kurulu ya da açık değil.</div></div>
-  return <div className="sayfa modul-sayfa">{hata && <div className="kart">{hata}</div>}<div ref={kap} /></div>
+  return <div className={tam ? 'modul-tam' : 'sayfa modul-sayfa'}>{hata && <div className="kart">{hata}</div>}<div ref={kap} /></div>
 }
 
 interface YonetimModul extends ModulOzet {
