@@ -9,9 +9,8 @@ calendar, a to-do list, server-side rules and AI agents.
 
 ![Mail view](docs/screenshots/mail.png)
 
-> **Language note:** the user interface is in **Turkish** today, and so are most code
-> identifiers and comments. The setup wizard is available in English and Turkish.
-> Translations are welcome; see [Contributing](CONTRIBUTING.md).
+> **Language:** the user interface is available in **English and Turkish**; each user picks theirs on the
+> sign-in screen or under Profile. Most code comments are still in Turkish.
 
 ## Features
 
