@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { NavLink, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { api, basHarfler, type Hesap } from '../api'
 import { useDurum } from '../durum'
@@ -63,6 +63,7 @@ function Hesaplar() {
   const git = useNavigate()
   const [f, setF] = useState<HesapForm | null>(null)
   const [bekle, setBekle] = useState(false)
+  const formRef = useRef<HTMLFormElement>(null)
 
   useEffect(() => {
     const d = Number(ara.get('duzenle'))
@@ -70,6 +71,11 @@ function Hesaplar() {
     else if (d) { const h = hesaplar.find(x => x.id === d); if (h) setF({ ...BOS_HESAP, ...h, sifre: '' }) }
   }, [ara, hesaplar])
   const kapat = () => { setF(null); setAra({}) }
+  // Form listenin altında açılır; uzun listede ya da telefonda görünmeyebilir, o yüzden forma kaydır.
+  const acikId = f ? (f.id ?? 'yeni') : null
+  useEffect(() => {
+    if (acikId != null) formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }, [acikId])
 
   const emailDegis = (email: string) => {
     if (!f) return
@@ -129,8 +135,8 @@ function Hesaplar() {
         ))}
       </div>
       {f && (
-        <form className="kart" onSubmit={kaydet}>
-          <h3>{f.id ? 'Hesabı değiştir' : 'Yeni posta hesabı'}</h3>
+        <form className="kart" onSubmit={kaydet} ref={formRef}>
+          <h3>{f.id ? `Hesabı değiştir: ${f.email}` : 'Yeni posta hesabı'}</h3>
           <div className="izgara">
             <div className="alan"><label>E-posta *</label><input type="email" value={f.email} onChange={e => emailDegis(e.target.value)} required disabled={f.birincil} autoFocus={!f.id} /></div>
             <div className="alan"><label>Görünen ad</label><input value={f.ad} onChange={e => setF({ ...f, ad: e.target.value })} /></div>
@@ -152,12 +158,19 @@ function Hesaplar() {
             {f.oto_sil_gun != null && (
               <div className="oto-sil-satir">
                 Gelen Kutusu'nda
-                <input type="number" min={7} max={3650} value={f.oto_sil_gun} onChange={e => setF({ ...f, oto_sil_gun: Number(e.target.value) || 7 })} />
+                <input type="number" min={7} max={3650} required value={f.oto_sil_gun || ''}
+                  onChange={e => setF({ ...f, oto_sil_gun: e.target.value === '' ? 0 : Math.trunc(Number(e.target.value)) })} />
                 günden eski postaları
                 <select value={f.oto_sil_kalici ? 'kalici' : 'cop'} onChange={e => setF({ ...f, oto_sil_kalici: e.target.value === 'kalici' })}>
                   <option value="kalici">sunucudan kalıcı sil</option>
                   <option value="cop">çöp kutusuna taşı</option>
                 </select>
+              </div>)}
+            {f.oto_sil_gun != null && (
+              <div className="oto-sil-hazir">
+                {[15, 30, 60, 90, 180].map(g => (
+                  <button key={g} type="button" className={`btn kucuk ${f.oto_sil_gun === g ? 'secili' : ''}`}
+                    onClick={() => setF({ ...f, oto_sil_gun: g })}>{g} gün</button>))}
               </div>)}
             <span className="ipucu">Gece 00:00'da çalışır. Klasöre taşıdığınız, etiket ya da yıldız koyduğunuz postalara dokunulmaz.
               {f.oto_sil_gun != null && f.oto_sil_kalici && ' Kalıcı silme geri alınamaz.'}</span>
