@@ -25,6 +25,8 @@ calendar, a to-do list, server-side rules and AI agents.
 - Server-side **rules** (sender / subject contains → move to folder, move to Junk, label, mark as read, move to Trash, hand to an agent).
 - **Mark as junk** (one message or many): moves mail to the Junk folder (created if the server has none) and offers a rule
   for that sender or their whole domain.
+- **Move and remember**: after you move mail from one sender to a folder, LepusPosta offers a rule that sends their future mail
+  (or their whole domain) there. If a rule for that sender already exists, it offers to change it instead.
 - **Nightly clean-up** (per mailbox, off by default): every night after 00:00, mail older than
   N days in the Inbox is deleted or moved to Trash. Mail you moved to a folder, labelled or starred is
   never touched. The Junk folder can be emptied the same way, at the end of each day or after N days.

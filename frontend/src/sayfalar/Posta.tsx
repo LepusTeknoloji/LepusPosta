@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
-import { api, basHarfler, boyut, kisaTarih, kisiRengi, q, type Klasor, type Liste, type Mesaj, type MesajOzet } from '../api'
+import { api, basHarfler, boyut, kisaTarih, kisiRengi, q, type Klasor, type Kural, type Liste, type Mesaj, type MesajOzet } from '../api'
 import { Modal, useDisariTik } from '../bilesenler'
 import { useDurum } from '../durum'
 import { YzMenusu, type YzSonuc } from '../yzmenu'
@@ -31,7 +31,7 @@ export default function Posta() {
   const [modalda, setModalda] = useState(false)
   const [klasorModal, setKlasorModal] = useState(false)
   const [etiketModal, setEtiketModal] = useState(false)
-  const [kuralOner, setKuralOner] = useState<string | null>(null)
+  const [kuralOner, setKuralOner] = useState<KuralOneri | null>(null)
   const [secim, setSecim] = useState<Set<number>>(new Set())
   const [sonSecilen, setSonSecilen] = useState<number | null>(null)
   const [aracMenu, setAracMenu] = useState<'' | 'sec' | 'tasi' | 'etiket'>('')
@@ -167,15 +167,36 @@ export default function Posta() {
     } catch (e) { hataBildir(e); return false }
   }
 
-  // İstenmeyen olarak işaretle: klasör yoksa sunucu oluşturur; tek gönderense "hep taşınsın mı" diye sorar.
+  // Taşımadan sonra: postalar tek gönderendense "bundan sonra hep buraya gitsin mi" diye sorar.
+  const kuralSor = async (adresler: Set<string>, hedef: KuralHedefi) => {
+    const kaynak = klasorler.find(k => k.ad === klasor)?.tur
+    const [adres] = adresler
+    if (!hesap || adresler.size !== 1 || !adres || adres === hesap.email.toLowerCase()) return
+    if (hedef.ad === 'INBOX' || hedef.tur === 'cop' || kaynak === 'gonderilen' || kaynak === 'taslak') return
+    try {
+      const kurallar = await api.get<Kural[]>(`/api/hesaplar/${hesap.id}/kurallar`)
+      // Sunucu taşıyan kurallardan ilk eşleşeni uygular: o zaten buraya taşıyorsa sormaya gerek yok
+      const eski = kurallar.find(k => k.aktif && k.alan === 'kimden' && ['tasi', 'spam', 'sil'].includes(k.eylem) && adres.includes(k.deger.toLowerCase()))
+      if (eski && (hedef.tur === 'spam' ? eski.eylem === 'spam' : eski.eylem === 'tasi' && eski.hedef === hedef.ad)) return
+      setKuralOner({ adres, hedef, eski })
+    } catch (e) { hataBildir(e) }
+  }
+  const gonderenler = (uidler: number[]) =>
+    new Set((liste?.mesajlar ?? []).filter(m => uidler.includes(m.uid)).map(m => (m.kimden_adres || '').toLowerCase()))
+  const tasi = async (uidler: number[], hedef: Klasor) => {
+    const adresler = gonderenler(uidler)
+    if (await toplu('tasi', uidler, { hedef: hedef.ad }, uidler.length > 1 ? `${uidler.length} posta taşındı: ${hedef.etiket}` : `Taşındı: ${hedef.etiket}`)) kuralSor(adresler, hedef)
+  }
+
+  // İstenmeyen olarak işaretle: klasör yoksa sunucu oluşturur.
   const istenmeyen = async (uidler: number[], adres = '') => {
-    const adresler = new Set((liste?.mesajlar ?? []).filter(m => uidler.includes(m.uid)).map(m => m.kimden_adres || ''))
+    const adresler = gonderenler(uidler)
     if (adres) adresler.add(adres)
     adresler.delete('')
     const klasorYoktu = !klasorler.some(x => x.tur === 'spam')
     if (!await toplu('spam', uidler, {}, uidler.length > 1 ? `${uidler.length} posta İstenmeyen klasörüne taşındı.` : 'İstenmeyen klasörüne taşındı.')) return
     if (klasorYoktu) klasorleriYukle(true)
-    if (adresler.size === 1) setKuralOner([...adresler][0])
+    kuralSor(adresler, { ad: '', etiket: 'İstenmeyen', tur: 'spam' })
   }
   const istenmeyenDegil = (uidler: number[]) =>
     toplu('tasi', uidler, { hedef: 'INBOX' }, uidler.length > 1 ? `${uidler.length} posta Gelen Kutusu'na taşındı.` : 'Gelen Kutusu\'na taşındı.')
@@ -256,7 +277,7 @@ export default function Posta() {
                 <div className="acilir">
                   {dugme('klasor', 'Taşı', () => setAracMenu(m => m === 'tasi' ? '' : 'tasi'))}
                   {aracMenu === 'tasi' && <div className="acilir-menu">
-                    {klasorler.filter(x => x.ad !== klasor).map(x => <button key={x.ad} onClick={() => toplu('tasi', secili, { hedef: x.ad }, `${n} posta taşındı: ${x.etiket}`)}>{x.etiket}</button>)}
+                    {klasorler.filter(x => x.ad !== klasor).map(x => <button key={x.ad} onClick={() => tasi(secili, x)}>{x.etiket}</button>)}
                   </div>}
                 </div>
                 <div className="acilir">
@@ -359,14 +380,15 @@ export default function Posta() {
             modalAc={() => setModalda(true)} modalKapat={() => setModalda(false)} etiketDegis={etiketDegis}
             islem={islem} listeden={listeden} yeniEtiket={() => setEtiketModal(true)}
             istenmeyen={() => { setModalda(false); istenmeyen([mesaj.uid], adresAl(mesaj.kimden)) }}
-            istenmeyenDegil={() => { setModalda(false); istenmeyenDegil([mesaj.uid]) }} />
+            istenmeyenDegil={() => { setModalda(false); istenmeyenDegil([mesaj.uid]) }}
+            tasindi={hedef => kuralSor(new Set([adresAl(mesaj.kimden)]), hedef)} />
         ) : uid ? <div className="bos">Yükleniyor…</div> : <div className="bos">Okumak için bir mesaj seçin</div>}
       </section>
 
       {klasorModal && <KlasorModal hid={hesap.id} klasorler={klasorler} kapat={() => setKlasorModal(false)}
         tamam={ad => { setKlasorModal(false); klasorleriYukle(true); git2({ k: ad }, false) }} />}
       {etiketModal && <EtiketModal kapat={() => setEtiketModal(false)} yenile={etiketleriYenile} />}
-      {kuralOner && <IstenmeyenKuralModal hid={hesap.id} adres={kuralOner} kapat={() => setKuralOner(null)} />}
+      {kuralOner && <KuralOneriModal hid={hesap.id} {...kuralOner} kapat={() => setKuralOner(null)} />}
     </div>
   )
 }
@@ -381,9 +403,10 @@ interface MesajProps {
   yeniEtiket: () => void
   istenmeyen: () => void
   istenmeyenDegil: () => void
+  tasindi: (hedef: Klasor) => void
 }
 
-function MesajGorunumu({ mesaj, hid, klasor, klasorler, geri, modalAc, modalKapat, etiketDegis, islem, listeden, yeniEtiket, istenmeyen, istenmeyenDegil }: MesajProps) {
+function MesajGorunumu({ mesaj, hid, klasor, klasorler, geri, modalAc, modalKapat, etiketDegis, islem, listeden, yeniEtiket, istenmeyen, istenmeyenDegil, tasindi }: MesajProps) {
   const { etiketler, bildir } = useDurum()
   const git = useNavigate()
   const [menu, setMenu] = useState<'' | 'tasi' | 'etiket'>('')
@@ -430,7 +453,7 @@ function MesajGorunumu({ mesaj, hid, klasor, klasorler, geri, modalAc, modalKapa
             {menu === 'tasi' && (
               <div className="acilir-menu">
                 {klasorler.filter(k => k.ad !== klasor).map(k => (
-                  <button key={k.ad} onClick={() => islem({ islem: 'tasi', hedef: k.ad }, () => { setMenu(''); modalKapat(); bildir(`Taşındı: ${k.etiket}`); listeden(true) })}>{k.etiket}</button>
+                  <button key={k.ad} onClick={() => islem({ islem: 'tasi', hedef: k.ad }, () => { setMenu(''); modalKapat(); bildir(`Taşındı: ${k.etiket}`); listeden(true); tasindi(k) })}>{k.etiket}</button>
                 ))}
               </div>
             )}
@@ -499,25 +522,34 @@ const adresAl = (kimden: string) => (kimden.match(/<([^>]+@[^>]+)>/)?.[1] ?? (ki
 const GENEL_ALANLAR = new Set(['gmail.com', 'googlemail.com', 'hotmail.com', 'outlook.com', 'live.com', 'yahoo.com', 'yandex.com',
   'yandex.com.tr', 'icloud.com', 'me.com', 'aol.com', 'msn.com', 'proton.me', 'protonmail.com', 'mail.ru'])
 
-function IstenmeyenKuralModal({ hid, adres, kapat }: { hid: number; adres: string; kapat: () => void }) {
+type KuralHedefi = Pick<Klasor, 'ad' | 'etiket' | 'tur'>
+interface KuralOneri { adres: string; hedef: KuralHedefi; eski?: Kural }
+
+function KuralOneriModal({ hid, adres, hedef, eski, kapat }: KuralOneri & { hid: number; kapat: () => void }) {
   const { bildir, hataBildir } = useDurum()
   const [bekle, setBekle] = useState(false)
   const alan = adres.split('@')[1] || ''
-  const ekle = async (deger: string) => {
+  const kaydet = async (deger: string) => {
     setBekle(true)
+    const v = { hesap_id: hid, ad: `Kimden "${deger}" → ${hedef.etiket}`, alan: 'kimden', deger, aktif: true, okundu: eski?.okundu ?? false,
+      ...(hedef.tur === 'spam' ? { eylem: 'spam' } : { eylem: 'tasi', hedef: hedef.ad }) }
     try {
-      await api.post('/api/kurallar', { hesap_id: hid, alan: 'kimden', deger, eylem: 'spam', aktif: true, okundu: false })
-      bildir(`Kural eklendi: ${deger} adresinden gelenler bundan sonra İstenmeyen'e taşınacak.`)
+      await (eski ? api.put(`/api/kurallar/${eski.id}`, v) : api.post('/api/kurallar', v))
+      bildir(`Kural ${eski ? 'değiştirildi' : 'eklendi'}: ${deger} → ${hedef.etiket}`)
       kapat()
     } catch (x) { hataBildir(x) } finally { setBekle(false) }
   }
   return (
-    <Modal baslik="Bu gönderen hep İstenmeyen'e gitsin mi?" kapat={kapat}>
-      <p>Bundan sonra gelen postalar kendiliğinden İstenmeyen klasörüne taşınır. Kuralları Kurallar sayfasından değiştirebilirsiniz.</p>
+    <Modal baslik={`Bu gönderen hep “${hedef.etiket}” klasörüne gitsin mi?`} kapat={kapat}>
+      {eski
+        ? <p>Bu gönderen için zaten bir kural var: <b>{eski.ad}</b>. Değiştirirseniz “{eski.deger}” ile eşleşen yeni postalar bundan sonra “{hedef.etiket}” klasörüne gider.</p>
+        : <p>Evet derseniz kural eklenir: bundan sonra Gelen Kutusu'na düşen postalar kendiliğinden “{hedef.etiket}” klasörüne taşınır. Kuralları Kurallar sayfasından değiştirebilirsiniz.</p>}
       <div className="butonlar" style={{ flexWrap: 'wrap' }}>
         <button className="btn" onClick={kapat}>Hayır</button>
-        <button className="btn ana" disabled={bekle} onClick={() => ekle(adres)}>Yalnız {adres}</button>
-        {alan && !GENEL_ALANLAR.has(alan) && <button className="btn ana" disabled={bekle} onClick={() => ekle('@' + alan)}>@{alan} adresinden gelen tümü</button>}
+        {eski ? <button className="btn ana" disabled={bekle} onClick={() => kaydet(eski.deger)}>Evet, kuralı değiştir</button> : <>
+          <button className="btn ana" disabled={bekle} onClick={() => kaydet(adres)}>Evet, yalnız {adres}</button>
+          {alan && !GENEL_ALANLAR.has(alan) && <button className="btn ana" disabled={bekle} onClick={() => kaydet('@' + alan)}>Evet, @{alan} adreslerinin tümü</button>}
+        </>}
       </div>
     </Modal>
   )
