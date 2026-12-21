@@ -82,7 +82,7 @@ def _davet_ozet(ics: bytes):
             d1 = d1.astimezone(takvim.TZ)
         return {"yontem": str(cal.get("METHOD", "")).upper(), "baslik": str(e.get("SUMMARY", "")),
                 "zaman": d1.strftime("%d.%m.%Y %H:%M") if isinstance(d1, datetime) else d1.strftime("%d.%m.%Y"),
-                "yer": str(e.get("LOCATION", "")),
+                "yer": str(e.get("LOCATION", "")), "toplanti": takvim.toplanti_bul(e),
                 "duzenleyen": str(e.get("ORGANIZER", "")).replace("mailto:", "").replace("MAILTO:", "")}
     except Exception:
         return None

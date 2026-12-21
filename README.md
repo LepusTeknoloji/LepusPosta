@@ -32,6 +32,11 @@ calendar, a to-do list, server-side rules and AI agents.
 **Calendar and to-do**
 - Month, week, day and agenda views; meeting invitations (iCalendar) are picked up from
   incoming mail.
+- **Shared calendars**: open your calendar to colleagues in the same company, as busy times only,
+  full details, or with permission to add and change events. Shared calendars appear next to your own
+  and can be switched on and off. Events marked private always show as "busy".
+- **Video meeting link** on events and invitations (Jitsi, Google Meet, Teams, Zoom are recognised in
+  incoming invites). With `LEPUSPOSTA_JITSI_ADRES` set, one click creates a room on your own Jitsi server.
 - To-do lists with due dates, reminders (in-app and by e-mail), "show in calendar", and
   quick entry in plain language (e.g. *"call Ayşe tomorrow 10:00"*; the parser understands Turkish).
 - Turn any e-mail into a task with one click; the task links back to the message.
@@ -159,6 +164,7 @@ passwords and AI keys are entered by each user in the interface and stored encry
 | `LEPUSPOSTA_DB_HAVUZ` | `12` | Database connections per process |
 | `LEPUSPOSTA_ISCI_PARALEL` | `16` | Mailboxes the worker processes in parallel |
 | `LEPUSPOSTA_FRONTEND` | `frontend/dist` | Built web interface to serve |
+| `LEPUSPOSTA_JITSI_ADRES` | — | Your Jitsi server (e.g. `https://meet.example.com`); enables "Jitsi room" in the event form |
 
 ## AI and privacy
 

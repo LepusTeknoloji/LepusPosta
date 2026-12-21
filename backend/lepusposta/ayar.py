@@ -14,3 +14,6 @@ KISA_OTURUM_SAAT = 12    # işaretsiz giriş
 # Bildirim e-postalarındaki bağlantılar için (ör. https://mail.example.com)
 ADRES = os.environ.get("LEPUSPOSTA_ADRES", "").rstrip("/")
 FRONTEND_DIST = Path(os.environ.get("LEPUSPOSTA_FRONTEND") or KOK.parent / "frontend" / "dist")
+# Görüntülü görüşme: kendi Jitsi sunucunuzun adresi (ör. https://meet.example.com). Boşsa
+# etkinlik formunda "Jitsi odası oluştur" düğmesi çıkmaz; bağlantı elle yine yazılabilir.
+JITSI_ADRES = os.environ.get("LEPUSPOSTA_JITSI_ADRES", "").rstrip("/")
