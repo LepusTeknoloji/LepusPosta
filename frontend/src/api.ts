@@ -56,7 +56,7 @@ export interface Etiket { id: number; ad: string; renk: string; anahtar: string 
 export interface MesajOzet { uid: number; kimden: string; kime: string; konu: string; tarih: string | null; okundu: boolean; yanitlandi: boolean; ekli: boolean; davet: boolean; etiketler: string[]; onizleme?: string }
 export interface Liste { mesajlar: MesajOzet[]; toplam: number; sayfa: number; sayfa_sayisi: number }
 export interface Ek { i: number; ad: string; tur: string; boyut: number }
-export interface Davet { yontem: string; baslik: string; zaman: string; yer: string; duzenleyen: string }
+export interface Davet { yontem: string; baslik: string; zaman: string; yer: string; duzenleyen: string; toplanti?: string }
 export interface Mesaj { uid: number; klasor: string; kimden: string; kime: string; cc: string; konu: string; tarih: string | null; duz: string; html: string | null; ekler: Ek[]; davetler: Davet[]; etiketler: string[] }
 export interface Kural { id: number; hesap_id: number; ad: string; alan: string; deger: string; eylem: string; hedef: string | null; okundu: boolean; aktif: boolean }
 export interface Kisi { id: number; ad: string; email: string; telefon: string; firma: string; unvan: string; etiket: string; notlar: string }

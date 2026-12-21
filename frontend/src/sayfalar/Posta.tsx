@@ -438,6 +438,7 @@ function MesajGorunumu({ mesaj, hid, klasor, klasorler, geri, modalAc, modalKapa
           <b>📅 {d.yontem === 'CANCEL' && 'İPTAL: '}{d.baslik}</b>
           <div>{d.zaman}{d.yer && ` · ${d.yer}`}</div>
           {d.duzenleyen && <div className="ipucu">Düzenleyen: {d.duzenleyen}</div>}
+          {d.toplanti && <div>📹 <a href={d.toplanti} target="_blank" rel="noopener noreferrer">Görüşmeye katıl</a></div>}
           <div className="araclar">
             {d.yontem === 'REQUEST' && <>
               <button className="btn ana kucuk" onClick={() => islem({ islem: 'ACCEPTED' })}>✓ Katılıyorum</button>

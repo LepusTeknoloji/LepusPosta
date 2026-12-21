@@ -199,6 +199,17 @@ body.suruklen{user-select:none}body.suruklen iframe{pointer-events:none}
 .takvim-ust{display:flex;gap:8px;align-items:center;margin-bottom:8px;flex-wrap:wrap}
 .takvim-ust .lejant{display:flex;gap:12px;flex-wrap:wrap;font-size:13px;color:var(--soluk);flex:1}
 .takvim-ust .lejant span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;background:var(--r);margin-right:5px}
+.takvim-ust .lejant label.paylasilan{display:inline-flex;align-items:center;gap:4px;cursor:pointer}
+.takvim-ust .lejant label.paylasilan input{accent-color:var(--r);margin:0}
+.satir-giris{display:flex;gap:6px}.satir-giris input{flex:1;min-width:0}
+.paylasim-ekle{display:flex;gap:6px;flex-wrap:wrap}.paylasim-ekle input{flex:1;min-width:180px}
+.paylasim-ekle input,.paylasim-ekle select,.paylasim-satir select{padding:7px 9px;border:1px solid var(--cizgi);border-radius:7px;background:#fff}
+.modal h4{margin:16px 0 6px;font-size:14px}
+.paylasim-satir{display:flex;gap:8px;align-items:center;padding:6px 0;border-top:1px solid var(--cizgi)}
+.paylasim-satir .ad{flex:1;min-width:0;display:flex;flex-direction:column;overflow:hidden;text-overflow:ellipsis}
+.paylasim-satir .ad small{color:var(--soluk);font-size:12px}
+.paylasim-satir .ad.renkli{padding-left:14px;position:relative}
+.paylasim-satir .ad.renkli::before{content:"";position:absolute;left:0;top:5px;width:10px;height:10px;border-radius:3px;background:var(--r)}
 .takvim-kap{flex:1;background:#fff;border-radius:10px;padding:8px;min-height:0}
 .fc .fc-button-primary{background:var(--lepus-ink);border-color:var(--lepus-ink)}
 .fc .fc-button-primary:not(:disabled).fc-button-active,.fc .fc-button-primary:not(:disabled):active{background:var(--lepus-yesil);border-color:var(--lepus-yesil)}
