@@ -58,6 +58,7 @@ function KullaniciMenusu({ kapat }: { kapat: () => void }) {
   const git = useNavigate()
   if (!kullanici) return null
   const sec = (id: number) => { hesapSec(id); kapat(); git('/posta') }
+  const duzenle = (id: number) => { kapat(); git(`/profil/hesaplar?duzenle=${id}`) }
   return (
     <div className="kullanici-menu">
       <div className="km-ust">
@@ -66,12 +67,15 @@ function KullaniciMenusu({ kapat }: { kapat: () => void }) {
       </div>
       <div className="km-baslik">Posta hesaplarım</div>
       {hesaplar.map(h => (
-        <button key={h.id} className={`km-hesap ${hesap?.id === h.id ? 'aktif' : ''}`} style={{ ['--r' as string]: h.renk }}
-          onClick={() => h.sifre_var ? sec(h.id) : (kapat(), git(`/profil/hesaplar?duzenle=${h.id}`))}>
-          <span className="nokta" />
-          <span className="ad">{h.email}{!h.sifre_var && <small>şifre girilmemiş</small>}</span>
-          {okunmamis[h.id] ? <span className="sayi">{okunmamis[h.id]}</span> : okunmamis[h.id] === null ? <span className="sayi hata" title="Bağlanamadı">!</span> : null}
-        </button>
+        <div key={h.id} className="km-hesap-satir">
+          <button className={`km-hesap ${hesap?.id === h.id ? 'aktif' : ''}`} style={{ ['--r' as string]: h.renk }}
+            onClick={() => h.sifre_var ? sec(h.id) : duzenle(h.id)}>
+            <span className="nokta" />
+            <span className="ad">{h.email}{!h.sifre_var && <small>şifre girilmemiş</small>}</span>
+            {okunmamis[h.id] ? <span className="sayi">{okunmamis[h.id]}</span> : okunmamis[h.id] === null ? <span className="sayi hata" title="Bağlanamadı">!</span> : null}
+          </button>
+          <button className="km-duzenle" title="Hesap ayarları" aria-label={`${h.email} ayarları`} onClick={() => duzenle(h.id)}>⚙</button>
+        </div>
       ))}
       <button className="km-hesap" style={{ color: 'var(--ana)' }} onClick={() => { kapat(); git('/profil/hesaplar?yeni=1') }}>
         <span style={{ width: 10, textAlign: 'center' }}>+</span><span className="ad">Posta hesabı ekle</span>

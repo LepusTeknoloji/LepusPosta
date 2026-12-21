@@ -44,6 +44,12 @@ button,input,select,textarea{font:inherit;color:inherit}
 .km-hesap .ad small{display:block;color:var(--soluk);font-weight:400}
 .km-hesap.aktif{background:var(--secili);font-weight:600}
 .km-hesap.aktif::after{content:"✓";color:var(--ana)}
+.km-hesap-satir{display:flex;align-items:stretch}
+.km-hesap-satir .km-hesap{flex:1;min-width:0}
+.km-duzenle{background:none;border:0;padding:0 14px;color:var(--soluk);cursor:pointer;font-size:15px}
+.km-duzenle:hover{background:#f1f6f8;color:var(--ana)}
+.oto-sil-hazir{display:flex;flex-wrap:wrap;gap:6px}
+.oto-sil-hazir .btn.secili{background:var(--secili);border-color:var(--ana);color:var(--ana)}
 .km-satir{display:flex;align-items:center;gap:10px;padding:10px 16px;color:var(--yazi);border-top:1px solid #eef2f5;cursor:pointer;background:none;border-left:0;border-right:0;border-bottom:0;width:100%;text-align:left}
 .km-satir:hover{background:#f1f6f8}
 .km-satir.kirmizi{color:var(--hata)}
