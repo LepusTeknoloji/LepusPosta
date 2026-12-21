@@ -36,7 +36,7 @@ ON_EK = "LPL1"
 # Lepus Teknoloji lisans imza anahtarlarının açık kısmı (Ed25519, 32 bayt, base64).
 # Boşken hiçbir lisans doğrulanmaz, yani ücretli modül açılamaz. Anahtar çifti modül
 # deposundaki araçla üretilir; gizli anahtar bu depoya hiç girmez.
-LISANS_ACIK_ANAHTARLARI: list[str] = []
+LISANS_ACIK_ANAHTARLARI: list[str] = ["FDEpcWpJRYEMxhDCg+GeWES0Vy4WmgvWJAyLezwlVYg="]
 
 
 @dataclass
