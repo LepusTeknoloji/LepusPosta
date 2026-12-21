@@ -54,6 +54,8 @@ def calis():
                     log.info("%d görev hatırlatması gönderildi", n)
                 if n := temizlik.gece_temizligi():
                     log.info("Gece temizliği: %d eski posta", n)
+                if n := temizlik.istenmeyen_temizligi():
+                    log.info("Gece temizliği: İstenmeyen klasörlerinden %d posta", n)
                 if time.time() - son_takvim > TAKVIM_ARALIK:
                     davetleri_tara()
                     son_takvim = time.time()

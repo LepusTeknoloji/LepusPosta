@@ -24,6 +24,7 @@ class HesapGiris(BaseModel):
     renk: str = Field("#2563eb", pattern=r"^#[0-9a-fA-F]{6}$")
     oto_sil_gun: int | None = Field(None, ge=7, le=3650)   # Gelen Kutusu'nda şu günden eski postaları gece sil
     oto_sil_kalici: bool = True                             # False: çöp kutusuna taşı
+    spam_sil_gun: int | None = Field(None, ge=0, le=3650)  # İstenmeyen klasörünü gece temizle; 0 = önceki günlerin hepsi
 
 
 def _dogrula(v: HesapGiris) -> dict:
@@ -33,7 +34,7 @@ def _dogrula(v: HesapGiris) -> dict:
     return {"ad": v.ad.strip() or email, "email": email, "kullanici": v.kullanici.strip() or email,
             "imap_host": v.imap_host.strip(), "imap_port": v.imap_port, "smtp_host": v.smtp_host.strip(),
             "smtp_port": v.smtp_port, "ad_denetimi": v.ad_denetimi, "renk": v.renk,
-            "oto_sil_gun": v.oto_sil_gun, "oto_sil_kalici": v.oto_sil_kalici}
+            "oto_sil_gun": v.oto_sil_gun, "oto_sil_kalici": v.oto_sil_kalici, "spam_sil_gun": v.spam_sil_gun}
 
 
 def _oto_sil_baslat(c, hid: int):
@@ -41,8 +42,11 @@ def _oto_sil_baslat(c, hid: int):
     c.execute("UPDATE hesaplar SET oto_sil_son = CASE WHEN oto_sil_gun IS NULL THEN NULL "
               "ELSE COALESCE(oto_sil_son, %s) END, "
               "oto_sil_son_sayi = CASE WHEN oto_sil_gun IS NULL THEN NULL ELSE oto_sil_son_sayi END, "
-              "oto_sil_hata = CASE WHEN oto_sil_gun IS NULL THEN NULL ELSE oto_sil_hata END WHERE id=%s",
-              (temizlik.bugun(), hid))
+              "oto_sil_hata = CASE WHEN oto_sil_gun IS NULL THEN NULL ELSE oto_sil_hata END, "
+              "spam_sil_son = CASE WHEN spam_sil_gun IS NULL THEN NULL ELSE COALESCE(spam_sil_son, %s) END, "
+              "spam_sil_son_sayi = CASE WHEN spam_sil_gun IS NULL THEN NULL ELSE spam_sil_son_sayi END, "
+              "spam_sil_hata = CASE WHEN spam_sil_gun IS NULL THEN NULL ELSE spam_sil_hata END WHERE id=%s",
+              (temizlik.bugun(), temizlik.bugun(), hid))
 
 
 def _dene(hid: int, kid: int) -> str | None:

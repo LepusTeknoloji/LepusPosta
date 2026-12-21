@@ -14,6 +14,7 @@ def hesaplar(kid: int) -> list[dict]:
     return db.sorgu(
         "SELECT id, kullanici_id, ad, email, kullanici, imap_host, imap_port, smtp_host, smtp_port, ad_denetimi, "
         "renk, birincil, sira, oto_sil_gun, oto_sil_kalici, oto_sil_son, oto_sil_son_sayi, oto_sil_hata, "
+        "spam_sil_gun, spam_sil_son, spam_sil_son_sayi, spam_sil_hata, "
         "sifre_enc IS NOT NULL AS sifre_var FROM hesaplar WHERE kullanici_id=%s "
         "ORDER BY birincil DESC, sira, id", (kid,))
 

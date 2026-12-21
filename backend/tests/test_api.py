@@ -278,7 +278,9 @@ def test_onizleme_ve_toplu_islem(uygulama):
     eid = c.post("/api/etiketler", json={"ad": "Toplu", "renk": "#ff0000"}).json()["id"]
     c.post(yol, json={"uidler": [1, 3], "islem": "etiket_ekle", "etiket": eid})
     assert f"lepus_e{eid}" in kutu["INBOX"][3][2]
-    assert c.post(yol, json={"uidler": [1], "islem": "spam"}).status_code == 400  # Spam klasörü yok
+    assert c.post(yol, json={"uidler": [1], "islem": "spam"}).status_code == 200  # Spam klasörü yoksa oluşturulur
+    assert 1 in kutu["INBOX.Junk"] and 1 not in kutu["INBOX"]
+    assert c.post(yol, json={"klasor": "INBOX.Junk", "uidler": [1], "islem": "tasi", "hedef": "INBOX"}).status_code == 200
     assert c.post(yol, json={"uidler": [1], "islem": "arsiv"}).status_code == 200 and 1 in kutu["INBOX.Archive"]
     assert c.post(yol, json={"uidler": [2, 3], "islem": "sil"}).status_code == 200
     assert not kutu["INBOX"] and {2, 3} <= set(kutu["INBOX.Trash"])

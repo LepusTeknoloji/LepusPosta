@@ -54,7 +54,7 @@ function ProfilBilgi() {
   )
 }
 
-const BOS_HESAP = { email: '', ad: '', kullanici: '', sifre: '', imap_host: '', imap_port: 993, smtp_host: '', smtp_port: 465, ad_denetimi: false, renk: '#156f8a', oto_sil_gun: null as number | null, oto_sil_kalici: true }
+const BOS_HESAP = { email: '', ad: '', kullanici: '', sifre: '', imap_host: '', imap_port: 993, smtp_host: '', smtp_port: 465, ad_denetimi: false, renk: '#156f8a', oto_sil_gun: null as number | null, oto_sil_kalici: true, spam_sil_gun: null as number | null }
 type HesapForm = typeof BOS_HESAP & { id?: number; birincil?: boolean }
 
 function Hesaplar() {
@@ -94,6 +94,8 @@ function Hesaplar() {
     const eski = hesaplar.find(h => h.id === f.id)
     if (f.oto_sil_gun != null && f.oto_sil_kalici && (eski?.oto_sil_gun == null || !eski.oto_sil_kalici || eski.oto_sil_gun > f.oto_sil_gun)
       && !confirm(`Her gece Gelen Kutusu'nda ${f.oto_sil_gun} günden eski, klasöre taşınmamış ve etiketsiz postalar sunucudan KALICI olarak silinecek. Geri alınamaz. Açılsın mı?`)) return
+    if (f.spam_sil_gun != null && (eski?.spam_sil_gun == null || eski.spam_sil_gun > f.spam_sil_gun)
+      && !confirm(`Her gece İstenmeyen klasöründeki ${f.spam_sil_gun === 0 ? 'önceki günlerden kalan tüm' : `${f.spam_sil_gun} günden eski`} postalar sunucudan KALICI olarak silinecek. Geri alınamaz. Açılsın mı?`)) return
     setBekle(true)
     try {
       const r = await (f.id ? api.put<{ baglanti_hatasi: string | null }>(`/api/hesaplar/${f.id}`, f) : api.post<{ id: number; baglanti_hatasi: string | null }>('/api/hesaplar', f))
@@ -122,7 +124,11 @@ function Hesaplar() {
               {h.oto_sil_gun != null && <small className={h.oto_sil_hata ? 'hata-yazi' : ''}>
                 🧹 {h.oto_sil_gun} günden eskiler her gece {h.oto_sil_kalici ? 'siliniyor' : 'çöpe taşınıyor'}
                 {h.oto_sil_hata ? ` · son deneme başarısız: ${h.oto_sil_hata}`
-                  : h.oto_sil_son_sayi != null ? ` · son gece ${h.oto_sil_son_sayi} posta` : ' · ilk temizlik bu gece'}</small>}</div>
+                  : h.oto_sil_son_sayi != null ? ` · son gece ${h.oto_sil_son_sayi} posta` : ' · ilk temizlik bu gece'}</small>}
+              {h.spam_sil_gun != null && <small className={h.spam_sil_hata ? 'hata-yazi' : ''}>
+                🚫 İstenmeyen klasörü her gece {h.spam_sil_gun === 0 ? 'boşaltılıyor' : `temizleniyor (${h.spam_sil_gun} günden eskiler)`}
+                {h.spam_sil_hata ? ` · son deneme başarısız: ${h.spam_sil_hata}`
+                  : h.spam_sil_son_sayi != null ? ` · son gece ${h.spam_sil_son_sayi} posta` : ' · ilk temizlik bu gece'}</small>}</div>
             <button className="btn kucuk" onClick={async () => {
               try { await api.post(`/api/hesaplar/${h.id}/dene`); bildir(`${h.email}: bağlantı başarılı.`) } catch (x) { hataBildir(x) }
             }}>Dene</button>
@@ -174,6 +180,19 @@ function Hesaplar() {
               </div>)}
             <span className="ipucu">Gece 00:00'da çalışır. Klasöre taşıdığınız, etiket ya da yıldız koyduğunuz postalara dokunulmaz.
               {f.oto_sil_gun != null && f.oto_sil_kalici && ' Kalıcı silme geri alınamaz.'}</span>
+          </div>
+          <div className="oto-sil">
+            <label className="onay"><b>İstenmeyen klasörünü her gece temizle</b></label>
+            <div className="oto-sil-satir">
+              <select value={f.spam_sil_gun == null ? '' : String(f.spam_sil_gun)}
+                onChange={e => setF({ ...f, spam_sil_gun: e.target.value === '' ? null : Number(e.target.value) })}>
+                <option value="">Kapalı</option>
+                <option value="0">Gün sonunda hepsini kalıcı sil</option>
+                {[3, 7, 15, 30].map(g => <option key={g} value={g}>{g} günden eskileri kalıcı sil</option>)}
+              </select>
+            </div>
+            <span className="ipucu">Gece 00:00'da çalışır; yalnız İstenmeyen klasörüne dokunur. Yıldız ya da etiket koyduğunuz postalar kalır.
+              {f.spam_sil_gun != null && ' Kalıcı silme geri alınamaz.'}</span>
           </div>
           <div className="butonlar"><button type="button" className="btn" onClick={kapat}>Vazgeç</button>
             <button className="btn ana" disabled={bekle}>{bekle ? 'Bağlanılıyor…' : 'Kaydet ve dene'}</button></div>

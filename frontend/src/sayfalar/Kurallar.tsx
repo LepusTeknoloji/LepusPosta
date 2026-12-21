@@ -3,7 +3,7 @@ import { api, type Ajan, type Klasor, type Kural } from '../api'
 import { useDurum } from '../durum'
 
 const ALAN: Record<string, string> = { kimden: 'Kimden', kime: 'Kime', konu: 'Konu', metin: 'Herhangi bir yerde' }
-const EYLEM: Record<string, string> = { tasi: 'Klasöre taşı', etiket: 'Etiket ekle', okundu: 'Okundu işaretle', sil: 'Çöpe taşı', ajan: 'Ajana gönder' }
+const EYLEM: Record<string, string> = { tasi: 'Klasöre taşı', spam: 'İstenmeyen\'e taşı', etiket: 'Etiket ekle', okundu: 'Okundu işaretle', sil: 'Çöpe taşı', ajan: 'Ajana gönder' }
 type Form = Partial<Kural> & { mevcutlara?: boolean }
 
 export default function Kurallar() {
@@ -84,6 +84,8 @@ export default function Kurallar() {
               <select value={form.hedef ?? ''} onChange={e => setForm({ ...form, hedef: e.target.value })} required>
                 <option value="">Seçin</option>{klasorler.filter(k => k.ad !== 'INBOX').map(k => <option key={k.ad} value={k.ad}>{k.etiket}</option>)}
               </select><span className="ipucu">Yeni klasörü posta ekranında soldaki “Klasörler +” ile açın.</span></div>}
+            {form.eylem === 'spam' && <div className="alan"><span className="ipucu" style={{ marginTop: 22 }}>Postalar hesabın İstenmeyen klasörüne taşınır; klasör yoksa oluşturulur.
+              Bir alan adının tümü için “@alanadi.com” yazın.</span></div>}
             {form.eylem === 'etiket' && <div className="alan"><label>Etiket *</label>
               <select value={form.hedef ?? ''} onChange={e => setForm({ ...form, hedef: e.target.value })} required>
                 <option value="">Seçin</option>{etiketler.map(e => <option key={e.id} value={e.id}>{e.ad}</option>)}
