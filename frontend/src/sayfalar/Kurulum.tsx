@@ -2,6 +2,7 @@
 import { useState } from 'react'
 import { api } from '../api'
 import { useDurum } from '../durum'
+import { dil as arayuzDili } from '../dil'
 import { PoweredBy } from '../imza'
 
 const METIN = {
@@ -34,7 +35,7 @@ interface Bulunan { host: string; port: number; ad_denetimi: boolean }
 
 export default function Kurulum() {
   const { yenile } = useDurum()
-  const [dil, setDil] = useState<Dil>(() => navigator.language.toLowerCase().startsWith('tr') ? 'tr' : 'en')
+  const [dil, setDil] = useState<Dil>(arayuzDili)
   const t = METIN[dil]
   const [kod, setKod] = useState('')
   const [firma, setFirma] = useState('')

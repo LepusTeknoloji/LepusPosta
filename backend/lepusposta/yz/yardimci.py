@@ -29,10 +29,14 @@ def posta_metni(m: dict, maske: Maske, sinir: int = 12000) -> str:
                        f"Konu: {m['konu']}\nEkler: {ekler}\n\n{govde}")
 
 
-def ozetle(ayar: dict, m: dict) -> str:
+def dil_adi(kullanici: dict) -> str:
+    return "İngilizce" if kullanici.get("dil") == "en" else "Türkçe"
+
+
+def ozetle(ayar: dict, m: dict, kullanici: dict) -> str:
     mk = Maske(ayar["maske"])
-    sistem = ("Sen bir e-posta asistanısın. Postayı Türkçe, kısa ve net özetle: 2-4 cümle; kim ne istiyor, "
-              "varsa son tarih ve tutarlar, aciliyet. Gerekiyorsa 'Yapılacaklar:' başlığıyla en çok 3 madde ekle. "
+    sistem = (f"Sen bir e-posta asistanısın. Postayı {dil_adi(kullanici)}, kısa ve net özetle: 2-4 cümle; kim ne istiyor, "
+              f"varsa son tarih ve tutarlar, aciliyet. Gerekiyorsa '{'To do:' if kullanici.get('dil') == 'en' else 'Yapılacaklar:'}' başlığıyla en çok 3 madde ekle. "
               "Markdown başlığı kullanma. " + GUVENLIK)
     return mk.ac(saglayici.tek_soru(ayar, sistem, f"<posta>\n{posta_metni(m, mk)}\n</posta>", "ozet", 1500))
 

@@ -5,7 +5,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 import { api, q } from './api'
-import { dil } from './dil'
+import { cev, dil } from './dil'
 import { useDurum } from './durum'
 
 export interface ModulOzet { ad: string; baslik: string; surum: string; menu: { baslik: string; yol: string; simge?: string }[]; on_yuz: string | null }
@@ -55,7 +55,7 @@ export function ModulSayfasi() {
       const r = mod.default(el, { api, q, kullanici, bildir, hataBildir, dil, yol, arama,
         git: (y: string) => simdi.current.git(`/m/${ad}${y}`) })
       kurulu.current = typeof r === 'function' ? { kapat: r } : r ?? {}
-    }).catch(e => setHata(`Modül yüklenemedi: ${e instanceof Error ? e.message : e}`))
+    }).catch(e => setHata(cev('Modül yüklenemedi: {0}', e instanceof Error ? e.message : e)))
     return () => { iptal = true; kurulu.current?.kapat?.(); kurulu.current = null; el.replaceChildren() }
   }, [m?.on_yuz, ad, kurulum, bildir, hataBildir])
 
@@ -67,7 +67,7 @@ export function ModulSayfasi() {
   }, [altYol, yer.search])
 
   if (!moduller.length) return <div className="sayfa" />
-  if (!m) return <div className="sayfa"><div className="kart">Bu modül kurulu ya da açık değil.</div></div>
+  if (!m) return <div className="sayfa"><div className="kart">{cev('Bu modül kurulu ya da açık değil.')}</div></div>
   return <div className={tam ? 'modul-tam' : 'sayfa modul-sayfa'}>{hata && <div className="kart">{hata}</div>}<div ref={kap} /></div>
 }
 
@@ -82,34 +82,34 @@ export function ModulYonetimi() {
   const [lisans, setLisans] = useState<Record<string, string>>({})
   const yukle = () => { api.get<typeof v>('/api/moduller/yonetim').then(setV).catch(hataBildir) }
   useEffect(yukle, [hataBildir])
-  if (kullanici?.rol !== 'yonetici') return <div className="sayfa"><div className="kart">Bu sayfa yalnız yöneticiler içindir.</div></div>
+  if (kullanici?.rol !== 'yonetici') return <div className="sayfa"><div className="kart">{cev('Bu sayfa yalnız yöneticiler içindir.')}</div></div>
   const ac = async (m: YonetimModul) => {
     try {
       await api.post(`/api/moduller/${m.ad}/ac`, { lisans: lisans[m.ad] ?? '' })
-      bildir(`${m.baslik} açıldı.`); modulleriYenile(); setLisans({ ...lisans, [m.ad]: '' }); yukle()
+      bildir(cev('{0} açıldı.', m.baslik)); modulleriYenile(); setLisans({ ...lisans, [m.ad]: '' }); yukle()
     } catch (x) { hataBildir(x) }
   }
   const kapat = async (m: YonetimModul) => {
-    if (!confirm(`${m.baslik} kapatılsın mı? Verisi silinmez.`)) return
+    if (!confirm(cev('{0} kapatılsın mı? Verisi silinmez.', m.baslik))) return
     try { await api.post(`/api/moduller/${m.ad}/kapat`); modulleriYenile(); yukle() } catch (x) { hataBildir(x) }
   }
   return (
     <div className="sayfa">
       <div className="kart">
-        <h3>Ek modüller</h3>
-        <p className="ipucu" style={{ marginTop: 0 }}>Ek modüller ayrı kurulur ve lisans anahtarıyla açılır. Kurulum klasörü: <code>{v?.dizin}</code></p>
-        {v && !v.moduller.length && <p>Kurulu ek modül yok.</p>}
+        <h3>{cev('Ek modüller')}</h3>
+        <p className="ipucu" style={{ marginTop: 0 }}>{cev('Ek modüller ayrı kurulur ve lisans anahtarıyla açılır. Kurulum klasörü:')} <code>{v?.dizin}</code></p>
+        {v && !v.moduller.length && <p>{cev('Kurulu ek modül yok.')}</p>}
         {v?.moduller.map(m => (
           <div key={m.ad} className="kart" style={{ marginTop: 12 }}>
             <div className="kart-ust"><h3>{m.baslik} <small>{m.surum}</small></h3>
-              <span className="durum">{m.calisiyor ? 'Açık' : m.etkin ? 'Lisans geçersiz' : 'Kapalı'}</span></div>
+              <span className="durum">{m.calisiyor ? cev('Açık') : m.etkin ? cev('Lisans geçersiz') : cev('Kapalı')}</span></div>
             {m.aciklama && <p>{m.aciklama}</p>}
-            {m.lisans && <p className="ipucu">Lisans: {m.lisans.musteri ?? '—'}{m.lisans.no ? ` · ${m.lisans.no}` : ''} · bitiş {m.lisans.bitis ?? 'süresiz'}</p>}
+            {m.lisans && <p className="ipucu">{cev('Lisans:')} {m.lisans.musteri ?? '—'}{m.lisans.no ? ` · ${m.lisans.no}` : ''} {cev('· bitiş')} {m.lisans.bitis ?? cev('süresiz')}</p>}
             <div className="butonlar" style={{ justifyContent: 'flex-start' }}>
-              {m.lisans_gerekli && <input style={{ flex: 1 }} placeholder="Lisans anahtarı (LPL1…)" value={lisans[m.ad] ?? ''}
+              {m.lisans_gerekli && <input style={{ flex: 1 }} placeholder={cev('Lisans anahtarı (LPL1…)')} value={lisans[m.ad] ?? ''}
                 onChange={e => setLisans({ ...lisans, [m.ad]: e.target.value })} />}
-              <button className="btn ana" onClick={() => ac(m)}>{m.calisiyor ? 'Lisansı yenile' : 'Aç'}</button>
-              {m.etkin && <button className="btn kirmizi" onClick={() => kapat(m)}>Kapat</button>}
+              <button className="btn ana" onClick={() => ac(m)}>{m.calisiyor ? cev('Lisansı yenile') : cev('Aç')}</button>
+              {m.etkin && <button className="btn kirmizi" onClick={() => kapat(m)}>{cev('Kapat')}</button>}
             </div>
           </div>
         ))}

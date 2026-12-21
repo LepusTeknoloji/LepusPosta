@@ -1,4 +1,6 @@
 """Profil ve kullanıcının kendi yapay zekâ anahtarı. Anahtar hiçbir yanıtta açık dönmez."""
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
@@ -24,15 +26,26 @@ class ProfilGiris(BaseModel):
     telefon: str = ""
     imza: str = ""
     rehberde_goster: bool = True
+    dil: Literal["tr", "en"] | None = None      # None: değişmez
 
 
 @r.put("")
 def profil_kaydet(v: ProfilGiris, k=Depends(ben)):
-    db.calistir("UPDATE kullanicilar SET ad=%s, unvan=%s, telefon=%s, imza=%s, rehberde_goster=%s WHERE id=%s",
-                (v.ad.strip(), v.unvan.strip(), v.telefon.strip(), v.imza, v.rehberde_goster, k["id"]))
+    db.calistir("UPDATE kullanicilar SET ad=%s, unvan=%s, telefon=%s, imza=%s, rehberde_goster=%s, dil=coalesce(%s, dil) WHERE id=%s",
+                (v.ad.strip(), v.unvan.strip(), v.telefon.strip(), v.imza, v.rehberde_goster, v.dil, k["id"]))
     db.calistir("UPDATE hesaplar SET ad=%s WHERE kullanici_id=%s AND birincil", (v.ad.strip(), k["id"]))
     from .. import depo
     return kullanici_ozet(depo.kullanici(k["id"]))
+
+
+class DilGiris(BaseModel):
+    dil: Literal["tr", "en"]
+
+
+@r.put("/dil")
+def dil_kaydet(v: DilGiris, k=Depends(ben)):
+    db.calistir("UPDATE kullanicilar SET dil=%s WHERE id=%s", (v.dil, k["id"]))
+    return {"dil": v.dil}
 
 
 def _ai(kid: int) -> dict:

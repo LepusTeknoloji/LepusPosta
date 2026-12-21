@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api, type Etiket, type Hesap, type Kullanici } from './api'
+import { dil, dilSec } from './dil'
 
 type BildirimTur = 'tamam' | 'hata' | 'uyari'
 interface Bildirim { id: number; tur: BildirimTur; metin: string }
@@ -51,6 +52,9 @@ export function DurumSaglayici({ children }: { children: ReactNode }) {
   const yenile = useCallback(async () => {
     try {
       const r = await api.get<{ kullanici: Kullanici; hesaplar: Hesap[] }>('/api/ben')
+      // Kullanıcının kayıtlı dili bu tarayıcıdakinden farklıysa ona geç; hiç seçmemişse tarayıcınınki kaydedilir.
+      if (r.kullanici.dil) dilSec(r.kullanici.dil)
+      else await api.put('/api/profil/dil', { dil }).then(() => { r.kullanici.dil = dil }).catch(() => {})
       setKullanici(r.kullanici)
       setHesaplar(r.hesaplar)
     } catch {

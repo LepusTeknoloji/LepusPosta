@@ -19,7 +19,7 @@ from ..posta.istemci import PostaHatasi, _parcala_fetch, _q
 from . import saglayici
 from .maske import Maske
 from .saglayici import Arac, YZHatasi
-from .yardimci import GUNLER, TZ, posta_metni, simdi_metni
+from .yardimci import GUNLER, TZ, dil_adi, posta_metni, simdi_metni
 
 log = logging.getLogger("ajan")
 
@@ -373,7 +373,7 @@ class Calistirma:
             "- Hiçbir şeyi silemezsin. Gönderme ve takvime ekleme kullanıcının onayına düşer.\n"
             "- Bilmediğin bilgiyi (fiyat, tarih, söz) uydurma.\n"
             "- [IBAN_1], [TEL_1] gibi yer tutucular gizlenmiş kişisel verilerdir; gerekirse aynen yaz.\n"
-            "- İşin bitince 1-3 cümlelik Türkçe bir özet yaz: ne yaptın, neyi atladın ve neden."
+            f"- İşin bitince 1-3 cümlelik {dil_adi(self.kullanici)} bir özet yaz: ne yaptın, neyi atladın ve neden."
         )
 
     def ilk_mesaj(self, postalar: list[dict] | None) -> str:
@@ -448,21 +448,23 @@ class Calistirma:
     def _eposta_bildir(self, onay_idleri):
         """Onay bekleyen iş ya da bana_bildir(eposta) varsa kullanıcının kendi birincil adresine tek e-posta."""
         parcalar = []
+        en = self.kullanici.get("dil") == "en"
+        bekleyen = f"{len(onay_idleri)} " + ("items are waiting for your approval" if en else "iş onayınızı bekliyor")
         if onay_idleri and self.kullanici.get("onay_epostasi", True):
-            adres = f"{ortam.ADRES}/ajanlar/onaylar" if ortam.ADRES else "LepusPosta › Ajanlar › Onay bekleyenler"
-            parcalar.append(f"<p><b>{len(onay_idleri)} iş onayınızı bekliyor:</b></p><ul>"
+            adres = f"{ortam.ADRES}/ajanlar/onaylar" if ortam.ADRES else ("LepusPosta › Agents › Approvals" if en else "LepusPosta › Ajanlar › Onay bekleyenler")
+            parcalar.append(f"<p><b>{bekleyen}:</b></p><ul>"
                             + "".join(f"<li>{olustur.metin_html(b)}</li>" for _, b, _ in self.onaylar)
-                            + f"</ul><p>Onaylamak için: {olustur.metin_html(adres)}</p>")
+                            + f"</ul><p>{'To approve' if en else 'Onaylamak için'}: {olustur.metin_html(adres)}</p>")
         for baslik, metin in self.eposta_bildirim:
             parcalar.append(f"<p><b>{olustur.metin_html(baslik)}</b></p><p>{olustur.metin_html(metin)}</p>")
         if not parcalar:
             return
         h = next((x for x in kapsam_hesaplari({"hesap_id": None, "kullanici_id": self.kid})
                   if x["email"] == self.kullanici["email"]), None) or next(iter(self.hesaplar.values()))
-        konu = (f"LepusPosta · {self.ajan['ad']}: {len(onay_idleri)} iş onayınızı bekliyor" if onay_idleri
+        konu = (f"LepusPosta · {self.ajan['ad']}: {bekleyen}" if onay_idleri
                 else f"LepusPosta · {self.ajan['ad']}: {self.eposta_bildirim[0][0]}")
         msg = olustur.ileti_olustur(h, kime=formataddr((self.kullanici["ad"], self.kullanici["email"])), konu=konu,
-                                    html="".join(parcalar) + "<p style='color:#5b6f7e'>— LepusPosta ajanı</p>")
+                                    html="".join(parcalar) + f"<p style='color:#5b6f7e'>— {'LepusPosta agent' if en else 'LepusPosta ajanı'}</p>")
         msg["X-LepusPosta-Ajan"] = str(self.ajan.get("id") or "")
         try:
             istemci.smtp_gonder(h, msg)

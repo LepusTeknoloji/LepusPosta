@@ -1,9 +1,12 @@
 // API istemcisi: her durum değiştiren istek X-LP başlığı taşır (CSRF), hatalar Türkçe mesajla fırlatılır.
+import { cev, sunucu, YEREL } from './dil'
 
 export class ApiHatasi extends Error {
   durum: number
-  constructor(mesaj: string, durum: number) {
+  ham: string        // sunucunun gönderdiği (çevrilmemiş) ileti
+  constructor(mesaj: string, durum: number, ham = mesaj) {
     super(mesaj)
+    this.ham = ham
     this.durum = durum
   }
 }
@@ -27,7 +30,7 @@ async function istek<T>(yontem: string, yol: string, govde?: Govde): Promise<T> 
   try { veri = metin ? JSON.parse(metin) : null } catch { veri = metin }
   if (!r.ok) {
     const hata = (veri && typeof veri === 'object' && 'hata' in veri) ? String((veri as { hata: unknown }).hata) : r.statusText
-    throw new ApiHatasi(hata || `Hata ${r.status}`, r.status)
+    throw new ApiHatasi(sunucu(hata) || cev('Hata {0}', r.status), r.status, hata)
   }
   return veri as T
 }
@@ -40,6 +43,11 @@ export const api = {
   del: <T>(yol: string) => istek<T>('DELETE', yol),
 }
 
+/** Klasör listesi; sistem klasörlerinin adı seçili dilde. */
+export const klasorleriAl = async (hid: number, tazele = false) =>
+  (await api.get<Klasor[]>(`/api/hesaplar/${hid}/klasorler${tazele ? '?tazele=true' : ''}`))
+    .map(k => k.tur || k.ad === 'INBOX' ? { ...k, etiket: sunucu(k.etiket) } : k)
+
 export const q = (p: Record<string, string | number | boolean | undefined | null>) => {
   const s = new URLSearchParams()
   for (const [k, v] of Object.entries(p)) if (v !== undefined && v !== null && v !== '') s.set(k, String(v))
@@ -48,7 +56,7 @@ export const q = (p: Record<string, string | number | boolean | undefined | null
 }
 
 // ---- türler
-export interface Kullanici { id: number; email: string; ad: string; unvan: string; telefon: string; imza: string; rol: 'yonetici' | 'kullanici'; firma: string; rehberde_goster: boolean; onay_epostasi?: boolean }
+export interface Kullanici { id: number; email: string; ad: string; unvan: string; telefon: string; imza: string; rol: 'yonetici' | 'kullanici'; firma: string; rehberde_goster: boolean; onay_epostasi?: boolean; dil: 'tr' | 'en' | null }
 export interface Hesap { id: number; ad: string; email: string; kullanici: string; imap_host: string; imap_port: number; smtp_host: string; smtp_port: number; ad_denetimi: boolean; renk: string; birincil: boolean; sifre_var: boolean
   oto_sil_gun: number | null; oto_sil_kalici: boolean; oto_sil_son: string | null; oto_sil_son_sayi: number | null; oto_sil_hata: string | null
   spam_sil_gun: number | null; spam_sil_son: string | null; spam_sil_son_sayi: number | null; spam_sil_hata: string | null }
@@ -78,11 +86,11 @@ export const boyut = (n: number) => {
 export const kisaTarih = (s: string | null) => {
   if (!s) return ''
   const d = new Date(s), bugun = new Date()
-  if (d.toDateString() === bugun.toDateString()) return d.toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })
+  if (d.toDateString() === bugun.toDateString()) return d.toLocaleTimeString(YEREL, { hour: '2-digit', minute: '2-digit' })
   const dun = new Date(bugun.getTime() - 864e5)
-  if (d.toDateString() === dun.toDateString()) return 'Dün'
-  if (d.getFullYear() === bugun.getFullYear()) return d.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' })
-  return d.toLocaleDateString('tr-TR')
+  if (d.toDateString() === dun.toDateString()) return cev('Dün')
+  if (d.getFullYear() === bugun.getFullYear()) return d.toLocaleDateString(YEREL, { day: 'numeric', month: 'short' })
+  return d.toLocaleDateString(YEREL)
 }
 
 // ---- yapay zekâ ve ajanlar
@@ -133,9 +141,9 @@ export const gunAdi = (iso: string | null) => {
   if (!iso) return ''
   const d = new Date(iso + 'T00:00:00'), b = new Date(); b.setHours(0, 0, 0, 0)
   const fark = Math.round((+d - +b) / 864e5)
-  if (fark === 0) return 'bugün'
-  if (fark === 1) return 'yarın'
-  if (fark === -1) return 'dün'
-  if (fark > 1 && fark < 7) return d.toLocaleDateString('tr-TR', { weekday: 'long' })
-  return d.toLocaleDateString('tr-TR', { weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() !== b.getFullYear() ? { year: 'numeric' } : {}) })
+  if (fark === 0) return cev('bugün')
+  if (fark === 1) return cev('yarın')
+  if (fark === -1) return cev('dün')
+  if (fark > 1 && fark < 7) return d.toLocaleDateString(YEREL, { weekday: 'long' })
+  return d.toLocaleDateString(YEREL, { weekday: 'short', day: 'numeric', month: 'short', ...(d.getFullYear() !== b.getFullYear() ? { year: 'numeric' } : {}) })
 }

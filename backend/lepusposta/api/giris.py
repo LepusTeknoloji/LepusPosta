@@ -32,7 +32,7 @@ class GirisIstek(BaseModel):
 def kullanici_ozet(k: dict) -> dict:
     return {"id": k["id"], "email": k["email"], "ad": k["ad"], "unvan": k["unvan"], "telefon": k["telefon"],
             "imza": k["imza"], "rol": k["rol"], "firma": k["firma_ad"], "rehberde_goster": k["rehberde_goster"],
-            "onay_epostasi": k.get("onay_epostasi", True)}
+            "onay_epostasi": k.get("onay_epostasi", True), "dil": k.get("dil")}
 
 
 @r.post("/giris")
