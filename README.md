@@ -22,10 +22,12 @@ calendar, a to-do list, server-side rules and AI agents.
   and a reading pane on the right or below (resizable), or in a pop-up window.
 - Rich-text editor, attachments, reply / reply all / forward, drafts.
 - Folders (create, delete, move), coloured labels stored as IMAP keywords, search.
-- Server-side **rules** (sender / subject contains → move to folder, label, mark as read, move to Trash, hand to an agent).
+- Server-side **rules** (sender / subject contains → move to folder, move to Junk, label, mark as read, move to Trash, hand to an agent).
+- **Mark as junk** (one message or many): moves mail to the Junk folder (created if the server has none) and offers a rule
+  for that sender or their whole domain.
 - **Nightly clean-up** (per mailbox, off by default): every night after 00:00, mail older than
   N days in the Inbox is deleted or moved to Trash. Mail you moved to a folder, labelled or starred is
-  never touched.
+  never touched. The Junk folder can be emptied the same way, at the end of each day or after N days.
 
 **Calendar and to-do**
 - Month, week, day and agenda views; meeting invitations (iCalendar) are picked up from

@@ -130,7 +130,7 @@ def ek(hid: int, uid: int, i: int, klasor: str = Query("INBOX", alias="k"), sati
 
 class Islem(BaseModel):
     klasor: str = "INBOX"
-    islem: str            # okundu | okunmadi | sil | tasi | etiket_ekle | etiket_cikar | ACCEPTED | TENTATIVE | DECLINED
+    islem: str            # okundu | okunmadi | sil | spam | tasi | etiket_ekle | etiket_cikar | ACCEPTED | TENTATIVE | DECLINED
     hedef: str = ""
     etiket: int | None = None
 
@@ -172,6 +172,8 @@ def islem(hid: int, uid: int, v: Islem, k=Depends(ben)):
         _posta(istemci.bayrak, h, v.klasor, uid, "\\Seen", False)
     elif v.islem == "sil":
         _posta(istemci.cope_tasi, h, v.klasor, uid)
+    elif v.islem == "spam":
+        _posta(istemci.toplu, h, v.klasor, [uid], "spam")
     elif v.islem == "tasi":
         if v.hedef not in {x["ad"] for x in _posta(istemci.klasorler, h)}:
             raise HTTPException(400, "Hedef klasör bulunamadı")

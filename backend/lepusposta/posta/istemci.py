@@ -157,6 +157,11 @@ def ozel_klasor(h, tur):
     return None
 
 
+def spam_klasoru(h) -> str:
+    """Hesabın İstenmeyen (Junk) klasörü; sunucuda yoksa "Junk" adıyla oluşturulur."""
+    return ozel_klasor(h, "spam") or (klasor_olustur(h, "Junk") and ozel_klasor(h, "spam")) or ""
+
+
 # ---------------------------------------------------------------- liste
 def _baslik(msg, ad):
     try:
@@ -187,6 +192,12 @@ def _kisi(adres: str) -> str:
         return adres
     ad, ep = adlar[0]
     return ad or ep or adres
+
+
+def _adres(adres: str) -> str:
+    """Başlıktaki ilk e-posta adresi (küçük harf); kural önerisi için."""
+    adlar = getaddresses([adres])
+    return adlar[0][1].lower() if adlar and "@" in adlar[0][1] else ""
 
 
 def _arama(m, ust: list, metin: str = "", metin_alani: str = "TEXT"):
@@ -235,6 +246,7 @@ def liste(h, klasor="INBOX", sayfa=1, arama="", etiket=""):
                 mesajlar.append({
                     "uid": int(u.group(1)),
                     "kimden": _kisi(_baslik(msg, "From")),
+                    "kimden_adres": _adres(_baslik(msg, "From")),
                     "kime": _kisi(_baslik(msg, "To")),
                     "konu": _baslik(msg, "Subject") or "(konu yok)",
                     "tarih": tarih,
@@ -330,7 +342,7 @@ def toplu(h, klasor: str, uidler: list[int], islem: str, hedef: str = "") -> int
     if not uidler:
         return 0
     if islem in ("arsiv", "spam"):
-        hedef = ozel_klasor(h, islem)
+        hedef = spam_klasoru(h) if islem == "spam" else ozel_klasor(h, islem)
         if not hedef:
             raise PostaHatasi(f"Bu hesapta {'Arşiv' if islem == 'arsiv' else 'Spam'} klasörü yok.")
         if hedef == klasor:
@@ -568,8 +580,8 @@ def _etiketli(bayraklar: list[str]) -> bool:
     return any(b.lower().startswith(("lepus_e", "$label")) for b in bayraklar)
 
 
-def eski_temizle(h, sinir, kalici: bool = True, parca: int = 500) -> int:
-    """Gelen Kutusu'nda `sinir` tarihinden (date) önce gelmiş, yıldızsız ve etiketsiz postaları siler.
+def eski_temizle(h, sinir, kalici: bool = True, parca: int = 500, klasor: str = "INBOX") -> int:
+    """Klasörde (varsayılan Gelen Kutusu) `sinir` tarihinden (date) önce gelmiş, yıldızsız ve etiketsiz postaları siler.
     Başka klasöre taşınmış postalar Gelen Kutusu'nda olmadığından zaten kapsam dışıdır.
     kalici=False ise çöp kutusuna taşır. Silinen sayıyı döner."""
     cop = None if kalici else ozel_klasor(h, "cop")
@@ -577,9 +589,9 @@ def eski_temizle(h, sinir, kalici: bool = True, parca: int = 500) -> int:
         raise PostaHatasi(f"{h['email']}: çöp kutusu bulunamadı")
     tarih = f"{sinir.day}-{_AYLAR[sinir.month - 1]}-{sinir.year}"
     with imap(h) as m:
-        typ, _ = m.select("INBOX")
+        typ, _ = m.select(_q(klasor))
         if typ != "OK":
-            raise PostaHatasi(f"{h['email']}: Gelen Kutusu açılamadı")
+            raise PostaHatasi(f"{h['email']}: {'Gelen Kutusu' if klasor == 'INBOX' else utf7.coz(klasor)} açılamadı")
         typ, veri = m.uid("SEARCH", "BEFORE", tarih, "UNFLAGGED", "UNDELETED")
         if typ != "OK":
             raise PostaHatasi(f"{h['email']}: arama başarısız")

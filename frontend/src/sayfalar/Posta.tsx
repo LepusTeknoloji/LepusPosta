@@ -31,6 +31,7 @@ export default function Posta() {
   const [modalda, setModalda] = useState(false)
   const [klasorModal, setKlasorModal] = useState(false)
   const [etiketModal, setEtiketModal] = useState(false)
+  const [kuralOner, setKuralOner] = useState<string | null>(null)
   const [secim, setSecim] = useState<Set<number>>(new Set())
   const [sonSecilen, setSonSecilen] = useState<number | null>(null)
   const [aracMenu, setAracMenu] = useState<'' | 'sec' | 'tasi' | 'etiket'>('')
@@ -162,8 +163,22 @@ export default function Posta() {
       setSecim(new Set())
       okunmamisYenile()
       if (mesajYazi) bildir(mesajYazi)
-    } catch (e) { hataBildir(e) }
+      return true
+    } catch (e) { hataBildir(e); return false }
   }
+
+  // İstenmeyen olarak işaretle: klasör yoksa sunucu oluşturur; tek gönderense "hep taşınsın mı" diye sorar.
+  const istenmeyen = async (uidler: number[], adres = '') => {
+    const adresler = new Set((liste?.mesajlar ?? []).filter(m => uidler.includes(m.uid)).map(m => m.kimden_adres || ''))
+    if (adres) adresler.add(adres)
+    adresler.delete('')
+    const klasorYoktu = !klasorler.some(x => x.tur === 'spam')
+    if (!await toplu('spam', uidler, {}, uidler.length > 1 ? `${uidler.length} posta İstenmeyen klasörüne taşındı.` : 'İstenmeyen klasörüne taşındı.')) return
+    if (klasorYoktu) klasorleriYukle(true)
+    if (adresler.size === 1) setKuralOner([...adresler][0])
+  }
+  const istenmeyenDegil = (uidler: number[]) =>
+    toplu('tasi', uidler, { hedef: 'INBOX' }, uidler.length > 1 ? `${uidler.length} posta Gelen Kutusu'na taşındı.` : 'Gelen Kutusu\'na taşındı.')
 
   const etiketHarita = Object.fromEntries(etiketler.map(e => [e.anahtar, e]))
   const seciliK = klasorler.find(k => k.ad === klasor)
@@ -212,7 +227,7 @@ export default function Posta() {
           const n = secim.size
           const secili = [...secim]
           const arsivVar = klasorler.some(x => x.tur === 'arsiv') && seciliK?.tur !== 'arsiv'
-          const spamVar = klasorler.some(x => x.tur === 'spam') && seciliK?.tur !== 'spam'
+          const spamda = seciliK?.tur === 'spam'
           const dugme = (ad: SimgeAd, baslik: string, f: () => void) => <button className="ac-btn" title={baslik} onClick={f}><Simge ad={ad} /></button>
           const ilk = liste ? (liste.sayfa - 1) * 50 + 1 : 0
           return (
@@ -251,7 +266,8 @@ export default function Posta() {
                     <button onClick={() => { setAracMenu(''); setEtiketModal(true) }}>+ Yeni etiket</button>
                   </div>}
                 </div>
-                {spamVar && dugme('spam', 'İstenmeyen olarak işaretle', () => toplu('spam', secili, {}, `${n} posta İstenmeyen klasörüne taşındı.`))}
+                {spamda ? dugme('zarf', 'İstenmeyen değil (Gelen Kutusu\'na taşı)', () => istenmeyenDegil(secili))
+                  : dugme('spam', 'İstenmeyen olarak işaretle', () => istenmeyen(secili))}
               </> : dugme('yenile', 'Yenile', () => { listeyiYukle(); okunmamisYenile() })}
               <span className="ac-bos" />
               <form className="ac-ara" onSubmit={e => { e.preventDefault(); git2({ q: aramaYazi.trim(), s: null, uid: null }) }}>
@@ -315,6 +331,8 @@ export default function Posta() {
                   <span className="hizli" onClick={e => e.stopPropagation()}>
                     {klasorler.some(x => x.tur === 'arsiv') && seciliK?.tur !== 'arsiv' &&
                       <button title="Arşivle" onClick={() => toplu('arsiv', [m.uid], {}, 'Arşivlendi.')}><Simge ad="arsiv" /></button>}
+                    {seciliK?.tur !== 'spam' && seciliK?.tur !== 'gonderilen' && seciliK?.tur !== 'taslak' &&
+                      <button title="İstenmeyen olarak işaretle" onClick={() => istenmeyen([m.uid])}><Simge ad="spam" /></button>}
                     <button title="Sil" onClick={() => {
                       if (seciliK?.tur === 'cop' && !confirm('Posta kalıcı olarak silinsin mi?')) return
                       toplu('sil', [m.uid], {}, 'Silindi.')
@@ -339,13 +357,16 @@ export default function Posta() {
         {mesaj ? (
           <MesajGorunumu mesaj={mesaj} hid={hesap.id} klasor={klasor} klasorler={klasorler} geri={() => git2({ uid: null })}
             modalAc={() => setModalda(true)} modalKapat={() => setModalda(false)} etiketDegis={etiketDegis}
-            islem={islem} listeden={listeden} yeniEtiket={() => setEtiketModal(true)} />
+            islem={islem} listeden={listeden} yeniEtiket={() => setEtiketModal(true)}
+            istenmeyen={() => { setModalda(false); istenmeyen([mesaj.uid], adresAl(mesaj.kimden)) }}
+            istenmeyenDegil={() => { setModalda(false); istenmeyenDegil([mesaj.uid]) }} />
         ) : uid ? <div className="bos">Yükleniyor…</div> : <div className="bos">Okumak için bir mesaj seçin</div>}
       </section>
 
       {klasorModal && <KlasorModal hid={hesap.id} klasorler={klasorler} kapat={() => setKlasorModal(false)}
         tamam={ad => { setKlasorModal(false); klasorleriYukle(true); git2({ k: ad }, false) }} />}
       {etiketModal && <EtiketModal kapat={() => setEtiketModal(false)} yenile={etiketleriYenile} />}
+      {kuralOner && <IstenmeyenKuralModal hid={hesap.id} adres={kuralOner} kapat={() => setKuralOner(null)} />}
     </div>
   )
 }
@@ -358,9 +379,11 @@ interface MesajProps {
   islem: (g: Record<string, unknown>, sonra?: () => void) => Promise<void>
   listeden: (sil: boolean) => void
   yeniEtiket: () => void
+  istenmeyen: () => void
+  istenmeyenDegil: () => void
 }
 
-function MesajGorunumu({ mesaj, hid, klasor, klasorler, geri, modalAc, modalKapat, etiketDegis, islem, listeden, yeniEtiket }: MesajProps) {
+function MesajGorunumu({ mesaj, hid, klasor, klasorler, geri, modalAc, modalKapat, etiketDegis, islem, listeden, yeniEtiket, istenmeyen, istenmeyenDegil }: MesajProps) {
   const { etiketler, bildir } = useDurum()
   const git = useNavigate()
   const [menu, setMenu] = useState<'' | 'tasi' | 'etiket'>('')
@@ -425,6 +448,9 @@ function MesajGorunumu({ mesaj, hid, klasor, klasorler, geri, modalAc, modalKapa
           </div>
           <button className="btn modal-ac" onClick={modalAc} title="Büyük pencerede aç">⤢</button>
           <button className="btn" title="Okunmadı yap" onClick={() => islem({ islem: 'okunmadi' }, () => { bildir('Okunmadı işaretlendi.'); listeden(false) })}>●</button>
+          {klasorler.find(x => x.ad === klasor)?.tur === 'spam'
+            ? <button className="btn" title="Gelen Kutusu'na taşı" onClick={istenmeyenDegil}>✓ İstenmeyen değil</button>
+            : <button className="btn" title="İstenmeyen klasörüne taşı" onClick={istenmeyen}>🚫 İstenmeyen</button>}
           <button className="btn kirmizi" onClick={() => confirm('Mesaj çöpe taşınsın mı?') && islem({ islem: 'sil' }, () => { modalKapat(); bildir('Çöpe taşındı.'); listeden(true) })}>Sil</button>
         </div>
       </div>
@@ -468,6 +494,35 @@ function MesajGorunumu({ mesaj, hid, klasor, klasorler, geri, modalAc, modalKapa
 }
 
 // ---------------------------------------------------------------- klasör + etiket modalları
+const adresAl = (kimden: string) => (kimden.match(/<([^>]+@[^>]+)>/)?.[1] ?? (kimden.includes('@') ? kimden.trim() : '')).toLowerCase()
+// Herkesin kullandığı servisler: alan adının tümünü İstenmeyen'e atmak önerilmez
+const GENEL_ALANLAR = new Set(['gmail.com', 'googlemail.com', 'hotmail.com', 'outlook.com', 'live.com', 'yahoo.com', 'yandex.com',
+  'yandex.com.tr', 'icloud.com', 'me.com', 'aol.com', 'msn.com', 'proton.me', 'protonmail.com', 'mail.ru'])
+
+function IstenmeyenKuralModal({ hid, adres, kapat }: { hid: number; adres: string; kapat: () => void }) {
+  const { bildir, hataBildir } = useDurum()
+  const [bekle, setBekle] = useState(false)
+  const alan = adres.split('@')[1] || ''
+  const ekle = async (deger: string) => {
+    setBekle(true)
+    try {
+      await api.post('/api/kurallar', { hesap_id: hid, alan: 'kimden', deger, eylem: 'spam', aktif: true, okundu: false })
+      bildir(`Kural eklendi: ${deger} adresinden gelenler bundan sonra İstenmeyen'e taşınacak.`)
+      kapat()
+    } catch (x) { hataBildir(x) } finally { setBekle(false) }
+  }
+  return (
+    <Modal baslik="Bu gönderen hep İstenmeyen'e gitsin mi?" kapat={kapat}>
+      <p>Bundan sonra gelen postalar kendiliğinden İstenmeyen klasörüne taşınır. Kuralları Kurallar sayfasından değiştirebilirsiniz.</p>
+      <div className="butonlar" style={{ flexWrap: 'wrap' }}>
+        <button className="btn" onClick={kapat}>Hayır</button>
+        <button className="btn ana" disabled={bekle} onClick={() => ekle(adres)}>Yalnız {adres}</button>
+        {alan && !GENEL_ALANLAR.has(alan) && <button className="btn ana" disabled={bekle} onClick={() => ekle('@' + alan)}>@{alan} adresinden gelen tümü</button>}
+      </div>
+    </Modal>
+  )
+}
+
 function KlasorModal({ hid, klasorler, kapat, tamam }: { hid: number; klasorler: Klasor[]; kapat: () => void; tamam: (ad: string) => void }) {
   const { hataBildir, bildir } = useDurum()
   const [ad, setAd] = useState('')
