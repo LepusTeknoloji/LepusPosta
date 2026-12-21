@@ -50,10 +50,11 @@ export const q = (p: Record<string, string | number | boolean | undefined | null
 // ---- türler
 export interface Kullanici { id: number; email: string; ad: string; unvan: string; telefon: string; imza: string; rol: 'yonetici' | 'kullanici'; firma: string; rehberde_goster: boolean; onay_epostasi?: boolean }
 export interface Hesap { id: number; ad: string; email: string; kullanici: string; imap_host: string; imap_port: number; smtp_host: string; smtp_port: number; ad_denetimi: boolean; renk: string; birincil: boolean; sifre_var: boolean
-  oto_sil_gun: number | null; oto_sil_kalici: boolean; oto_sil_son: string | null; oto_sil_son_sayi: number | null; oto_sil_hata: string | null }
+  oto_sil_gun: number | null; oto_sil_kalici: boolean; oto_sil_son: string | null; oto_sil_son_sayi: number | null; oto_sil_hata: string | null
+  spam_sil_gun: number | null; spam_sil_son: string | null; spam_sil_son_sayi: number | null; spam_sil_hata: string | null }
 export interface Klasor { ad: string; gorunen: string; etiket: string; tur: string | null; d: string }
 export interface Etiket { id: number; ad: string; renk: string; anahtar: string }
-export interface MesajOzet { uid: number; kimden: string; kime: string; konu: string; tarih: string | null; okundu: boolean; yanitlandi: boolean; ekli: boolean; davet: boolean; etiketler: string[]; onizleme?: string }
+export interface MesajOzet { uid: number; kimden: string; kimden_adres?: string; kime: string; konu: string; tarih: string | null; okundu: boolean; yanitlandi: boolean; ekli: boolean; davet: boolean; etiketler: string[]; onizleme?: string }
 export interface Liste { mesajlar: MesajOzet[]; toplam: number; sayfa: number; sayfa_sayisi: number }
 export interface Ek { i: number; ad: string; tur: string; boyut: number }
 export interface Davet { yontem: string; baslik: string; zaman: string; yer: string; duzenleyen: string }

@@ -9,7 +9,9 @@ from .istemci import PostaHatasi, _tasi, _arama
 log = logging.getLogger("kurallar")
 ALANLAR = {"kimden": "FROM", "kime": "TO", "konu": "SUBJECT", "metin": "TEXT"}
 ALAN_YAZI = {"kimden": "Kimden", "kime": "Kime", "konu": "Konu", "metin": "Herhangi bir yerde"}
-EYLEM_YAZI = {"tasi": "Klasöre taşı", "etiket": "Etiket ekle", "okundu": "Okundu işaretle", "sil": "Çöpe taşı", "ajan": "Ajana gönder"}
+EYLEM_YAZI = {"tasi": "Klasöre taşı", "spam": "İstenmeyen'e taşı", "etiket": "Etiket ekle", "okundu": "Okundu işaretle",
+              "sil": "Çöpe taşı", "ajan": "Ajana gönder"}
+TASIYAN = ("tasi", "spam", "sil")
 
 
 def liste(hesap_id: int) -> list[dict]:
@@ -47,7 +49,7 @@ def uygula(h, tumu=False) -> int:
         aralik = f"{min(yeni)}:*"
         islenen, tasinan = set(), set()
         # Önce etiket/okundu (mesaj yerinde kalır), sonra taşıma/silme
-        for k in sorted(kurallar, key=lambda k: k["eylem"] in ("tasi", "sil")):
+        for k in sorted(kurallar, key=lambda k: k["eylem"] in TASIYAN):
             typ, veri = _arama(m, ["UID", aralik], k["deger"], ALANLAR[k["alan"]])
             if typ != "OK":
                 continue
@@ -70,6 +72,9 @@ def uygula(h, tumu=False) -> int:
                             "INSERT INTO ajan_kuyruk (ajan_id, hesap_id, klasor, uid) SELECT %s,%s,'INBOX',%s "
                             "WHERE EXISTS (SELECT 1 FROM ajanlar WHERE id=%s AND aktif)",
                             [(int(k["hedef"]), h["id"], u, int(k["hedef"])) for u in eslesen])
+                elif k["eylem"] == "spam":
+                    _tasi(m, uidler, istemci.spam_klasoru(h))
+                    tasinan.update(eslesen)
                 elif k["eylem"] == "sil":
                     cop = istemci.ozel_klasor(h, "cop")
                     if cop:
