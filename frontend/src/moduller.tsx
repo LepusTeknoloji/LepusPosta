@@ -1,0 +1,100 @@
+// Ek modüller: ana koda girmeden ayrı kurulan, lisansla açılan paketler.
+// Modül kendi ön yüzünü tek bir ES modülü (index.js) olarak getirir: export default function bagla(el, baglam) { ...; return kapat }
+import { useEffect, useRef, useState } from 'react'
+import { useLocation, useNavigate, useParams } from 'react-router-dom'
+import { api, q } from './api'
+import { useDurum } from './durum'
+
+export interface ModulOzet { ad: string; baslik: string; surum: string; menu: { baslik: string; yol: string; simge?: string }[]; on_yuz: string | null }
+
+let onbellek: Promise<ModulOzet[]> | null = null
+export function modulleriYenile() { onbellek = null }
+
+export function useModuller(): ModulOzet[] {
+  const [m, setM] = useState<ModulOzet[]>([])
+  useEffect(() => {
+    onbellek ??= api.get<ModulOzet[]>('/api/moduller').catch(() => [])
+    onbellek.then(setM)
+  }, [])
+  return m
+}
+
+type Bagla = (el: HTMLElement, baglam: Record<string, unknown>) => void | (() => void)
+
+export function ModulSayfasi() {
+  const { ad = '' } = useParams()
+  const yer = useLocation()
+  const git = useNavigate()
+  const { kullanici, bildir, hataBildir } = useDurum()
+  const moduller = useModuller()
+  const kap = useRef<HTMLDivElement>(null)
+  const [hata, setHata] = useState('')
+  const m = moduller.find(x => x.ad === ad)
+  const altYol = yer.pathname.slice(`/m/${ad}`.length) || '/'
+
+  useEffect(() => {
+    if (!m?.on_yuz || !kap.current) return
+    let kapat: void | (() => void)
+    let iptal = false
+    const el = kap.current
+    import(/* @vite-ignore */ m.on_yuz).then((mod: { default: Bagla }) => {
+      if (iptal) return
+      kapat = mod.default(el, { api, q, kullanici, bildir, hataBildir, yol: altYol, arama: yer.search,
+        git: (y: string) => git(`/m/${ad}${y}`) })
+    }).catch(e => setHata(`Modül yüklenemedi: ${e instanceof Error ? e.message : e}`))
+    return () => { iptal = true; if (typeof kapat === 'function') kapat(); el.replaceChildren() }
+  }, [m?.on_yuz, ad, altYol, yer.search, kullanici, bildir, hataBildir, git])
+
+  if (!moduller.length) return <div className="sayfa" />
+  if (!m) return <div className="sayfa"><div className="kart">Bu modül kurulu ya da açık değil.</div></div>
+  return <div className="sayfa modul-sayfa">{hata && <div className="kart">{hata}</div>}<div ref={kap} /></div>
+}
+
+interface YonetimModul extends ModulOzet {
+  aciklama: string; kaynak: string; lisans_gerekli: boolean; etkin: boolean; calisiyor: boolean
+  lisans: { musteri?: string; bitis?: string; no?: string } | null
+}
+
+export function ModulYonetimi() {
+  const { kullanici, bildir, hataBildir } = useDurum()
+  const [v, setV] = useState<{ moduller: YonetimModul[]; hatalar: Record<string, string>; dizin: string } | null>(null)
+  const [lisans, setLisans] = useState<Record<string, string>>({})
+  const yukle = () => { api.get<typeof v>('/api/moduller/yonetim').then(setV).catch(hataBildir) }
+  useEffect(yukle, [hataBildir])
+  if (kullanici?.rol !== 'yonetici') return <div className="sayfa"><div className="kart">Bu sayfa yalnız yöneticiler içindir.</div></div>
+  const ac = async (m: YonetimModul) => {
+    try {
+      await api.post(`/api/moduller/${m.ad}/ac`, { lisans: lisans[m.ad] ?? '' })
+      bildir(`${m.baslik} açıldı.`); modulleriYenile(); setLisans({ ...lisans, [m.ad]: '' }); yukle()
+    } catch (x) { hataBildir(x) }
+  }
+  const kapat = async (m: YonetimModul) => {
+    if (!confirm(`${m.baslik} kapatılsın mı? Verisi silinmez.`)) return
+    try { await api.post(`/api/moduller/${m.ad}/kapat`); modulleriYenile(); yukle() } catch (x) { hataBildir(x) }
+  }
+  return (
+    <div className="sayfa">
+      <div className="kart">
+        <h3>Ek modüller</h3>
+        <p className="ipucu" style={{ marginTop: 0 }}>Ek modüller ayrı kurulur ve lisans anahtarıyla açılır. Kurulum klasörü: <code>{v?.dizin}</code></p>
+        {v && !v.moduller.length && <p>Kurulu ek modül yok.</p>}
+        {v?.moduller.map(m => (
+          <div key={m.ad} className="kart" style={{ marginTop: 12 }}>
+            <div className="kart-ust"><h3>{m.baslik} <small>{m.surum}</small></h3>
+              <span className="durum">{m.calisiyor ? 'Açık' : m.etkin ? 'Lisans geçersiz' : 'Kapalı'}</span></div>
+            {m.aciklama && <p>{m.aciklama}</p>}
+            {m.lisans && <p className="ipucu">Lisans: {m.lisans.musteri ?? '—'}{m.lisans.no ? ` · ${m.lisans.no}` : ''} · bitiş {m.lisans.bitis ?? 'süresiz'}</p>}
+            <div className="butonlar" style={{ justifyContent: 'flex-start' }}>
+              {m.lisans_gerekli && <input style={{ flex: 1 }} placeholder="Lisans anahtarı (LPL1…)" value={lisans[m.ad] ?? ''}
+                onChange={e => setLisans({ ...lisans, [m.ad]: e.target.value })} />}
+              <button className="btn ana" onClick={() => ac(m)}>{m.calisiyor ? 'Lisansı yenile' : 'Aç'}</button>
+              {m.etkin && <button className="btn kirmizi" onClick={() => kapat(m)}>Kapat</button>}
+            </div>
+          </div>
+        ))}
+        {v && Object.entries(v.hatalar).map(([yol, h]) => <p key={yol} className="ipucu" style={{ color: 'var(--kirmizi, #b91c1c)' }}>{yol}: {h}</p>)}
+      </div>
+    </div>
+  )
+}
+

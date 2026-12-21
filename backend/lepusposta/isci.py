@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import ayar, db, depo
 from .posta import kurallar, takvim
-from . import gorev, temizlik
+from . import gorev, moduller, temizlik
 from .yz import ajan
 from .posta.istemci import PostaHatasi
 
@@ -29,6 +29,7 @@ def davetleri_tara():
 def calis():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     db.goc()
+    moduller.acilista_goc()
     with db.havuz().connection() as kilit:
         kilit.autocommit = True
         if not kilit.execute("SELECT pg_try_advisory_lock(724200) AS ok").fetchone()["ok"]:
@@ -56,6 +57,8 @@ def calis():
                     log.info("Gece temizliği: %d eski posta", n)
                 if n := temizlik.istenmeyen_temizligi():
                     log.info("Gece temizliği: İstenmeyen klasörlerinden %d posta", n)
+                if n := moduller.isci_turu():
+                    log.info("Ek modüller: %d iş", n)
                 if time.time() - son_takvim > TAKVIM_ARALIK:
                     davetleri_tara()
                     son_takvim = time.time()
