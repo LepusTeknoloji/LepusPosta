@@ -50,6 +50,10 @@ class Modul:
     isci: Callable[[], int | None] | None = None  # işçinin her turunda (yaklaşık dakikada bir) çağrılır
     on_yuz: Path | None = None                  # index.js içeren klasör (ES modülü, export default function bagla(el, baglam))
     menu: list[dict] = field(default_factory=list)  # [{"baslik": "...", "yol": "/m/<ad>", "simge": "🎫"}]
+    # Oturum istemeyen sayfalar (ör. müşterinin talep takip sayfası): /<acik_onek>/... altında; modül kapalıyken 404.
+    # Güvenliği (tahmin edilemez bağlantı, hız sınırı, başlıklar) modül sağlar.
+    acik_router: APIRouter | None = None
+    acik_onek: str = ""
     lisans_gerekli: bool = True
     kaynak: str = ""                            # nereden yüklendi (bilgi için)
 
@@ -204,11 +208,24 @@ def _bekci(ad: str):
     return bagimlilik
 
 
+# Ana uygulamanın ve ön yüzün kendi yolları; modülün açık sayfaları bunları gölgeleyemez
+AYRILMIS_ONEK = {"api", "assets", "m", "posta", "yaz", "takvim", "yapilacaklar", "adres-defteri", "kurallar", "ajanlar",
+                 "profil", "yonetim", "giris", "kurulum"}
+
+
 def baglan(app: FastAPI):
     """Kurulu her modülün uçlarını bağlar; uçlar modül açık değilse 404 döner (yeniden başlatmadan açılıp kapanır)."""
+    kullanilan: set[str] = set()
     for m in kesfet().values():
         if m.router is not None:
             app.include_router(m.router, prefix=f"/api/m/{m.ad}", dependencies=[Depends(_bekci(m.ad))])
+        if m.acik_router is not None:
+            onek = m.acik_onek
+            if not AD_RE.match(onek or "") or onek in AYRILMIS_ONEK or onek in kullanilan:
+                log.warning("Modül %s: açık sayfa öneki kullanılamaz (%r)", m.ad, onek)
+                continue
+            kullanilan.add(onek)
+            app.include_router(m.acik_router, prefix=f"/{onek}", dependencies=[Depends(_bekci(m.ad))], include_in_schema=False)
 
 
 def isci_turu() -> int:

@@ -53,7 +53,14 @@ def deneme_modulu(tmp_path_factory, uygulama):
         def selam():
             return {"selam": True}
 
+        acik = APIRouter()
+
+        @acik.get("/{kod}")
+        def herkese(kod: str):
+            return {"kod": kod}
+
         MODUL = Modul(ad="deneme", baslik="Deneme", router=r, gocler=Path(__file__).parent / "gocler",
+                      acik_router=acik, acik_onek="deneme-sayfa",
                       on_yuz=Path(__file__).parent / "on_yuz", isci=lambda: SAYAC.append(1) or 1,
                       menu=[{"baslik": "Deneme", "yol": "/m/deneme"}])
     '''))
@@ -98,6 +105,9 @@ def test_modul_kapaliyken_gorunmez_lisansla_acilir(uygulama, deneme_modulu, anah
     # Kurulu ama kapalı: uç 404, menüde yok, işçi çalışmaz
     assert yon.get("/api/m/deneme/selam").status_code == 404
     assert uye.get("/api/moduller").json() == []
+    from fastapi.testclient import TestClient
+    anonim = TestClient(uygulama)
+    assert anonim.get("/deneme-sayfa/abc").status_code == 404        # modül kapalı: açık sayfa da yok
     assert moduller.isci_turu() == 0
     y = yon.get("/api/moduller/yonetim").json()
     assert [m["ad"] for m in y["moduller"]] == ["deneme"]
@@ -115,6 +125,7 @@ def test_modul_kapaliyken_gorunmez_lisansla_acilir(uygulama, deneme_modulu, anah
     assert db.tek("SELECT to_regclass('deneme_kayit') AS t")["t"]
     assert db.tek("SELECT 1 AS x FROM sema_gocleri WHERE ad='modul:deneme/001_deneme.sql'")
     assert uye.get("/api/m/deneme/selam").json() == {"selam": True}
+    assert anonim.get("/deneme-sayfa/abc").json() == {"kod": "abc"}   # oturumsuz açılır
     acik = uye.get("/api/moduller").json()
     assert acik[0]["ad"] == "deneme" and acik[0]["menu"][0]["yol"] == "/m/deneme"
     assert "bagla" in uye.get(acik[0]["on_yuz"]).text
