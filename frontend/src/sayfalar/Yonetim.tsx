@@ -5,6 +5,7 @@ import { useDurum } from '../durum'
 import { cev, YEREL } from '../dil'
 
 interface Alan { id: number; alan: string; imap_host: string; imap_port: number; smtp_host: string; smtp_port: number; ad_denetimi: boolean; kullanici: number }
+interface Fcm { var: boolean; proje: string; hesap: string; telefon: number }
 interface Uye { id: number; ad: string; email: string; rol: string; aktif: boolean; son_giris: string | null; son_etkinlik: string | null }
 const BOS = { alan: '', imap_host: '', imap_port: 993, smtp_host: '', smtp_port: 465, ad_denetimi: false }
 const tarih = (s: string | null) => s ? new Date(s).toLocaleString(YEREL, { dateStyle: 'short', timeStyle: 'short' }) : '—'
@@ -14,10 +15,12 @@ export default function Yonetim() {
   const [alanlar, setAlanlar] = useState<Alan[]>([])
   const [uyeler, setUyeler] = useState<Uye[]>([])
   const [f, setF] = useState<(typeof BOS & { id?: number }) | null>(null)
+  const [fcm, setFcm] = useState<Fcm | null>(null)
 
   const yukle = useCallback(() => {
     api.get<Alan[]>('/api/yonetim/alan-adlari').then(setAlanlar).catch(hataBildir)
     api.get<Uye[]>('/api/yonetim/kullanicilar').then(setUyeler).catch(hataBildir)
+    api.get<Fcm>('/api/yonetim/bildirim').then(setFcm).catch(hataBildir)
   }, [hataBildir])
   useEffect(yukle, [yukle])
 
@@ -59,6 +62,30 @@ export default function Yonetim() {
           ))}</tbody>
         </table></div>
         <p className="ipucu">{cev('Kullanıcılar ilk girişte kendiliğinden oluşur. Kapatılan kullanıcı giriş yapamaz ve rehberde görünmez.')}</p>
+      </div>
+
+      <div className="kart">
+        <h3>{cev('Telefon bildirimleri')}</h3>
+        <p className="ipucu" style={{ marginTop: 0 }}>{cev('Lepus Posta telefon uygulaması yeni postayı Firebase Cloud Messaging ile bildirir. Firebase konsolunda Proje ayarları › Hizmet hesapları › Yeni özel anahtar oluştur ile indirdiğiniz JSON dosyasını yükleyin.')}</p>
+        {fcm?.var
+          ? <p>{cev('Firebase projesi: {0}', fcm.proje)} · <span style={{ color: "var(--soluk)" }}>{fcm.hesap}</span><br />{cev('Bildirimi açık telefon: {0}', fcm.telefon)}</p>
+          : <p style={{ color: "var(--soluk)" }}>{cev('Anahtar yüklenmedi; telefonlara bildirim gitmez.')}</p>}
+        <div className="butonlar" style={{ justifyContent: 'flex-start' }}>
+          <label className="btn ana">{fcm?.var ? cev('Anahtarı değiştir') : cev('Anahtar dosyası yükle')}
+            <input type="file" accept=".json,application/json" hidden onChange={async e => {
+              const dosya = e.target.files?.[0]
+              e.target.value = ''
+              if (!dosya) return
+              try { await api.put('/api/yonetim/bildirim', { anahtar: await dosya.text() }); bildir(cev('Anahtar kaydedildi.')); yukle() } catch (x) { hataBildir(x) }
+            }} /></label>
+          {fcm?.var && <button className="btn" onClick={async () => {
+            try { const r = await api.post<{ gonderilen: number }>('/api/yonetim/bildirim/dene'); bildir(cev('Deneme bildirimi gönderildi ({0} telefon).', r.gonderilen)) } catch (x) { hataBildir(x) }
+          }}>{cev('Telefonuma deneme gönder')}</button>}
+          {fcm?.var && <button className="btn kirmizi" onClick={async () => {
+            if (!confirm(cev('Anahtar silinsin mi? Telefonlara bildirim gitmez.'))) return
+            try { await api.del('/api/yonetim/bildirim'); yukle() } catch (x) { hataBildir(x) }
+          }}>{cev('Sil')}</button>}
+        </div>
       </div>
 
       {f && (

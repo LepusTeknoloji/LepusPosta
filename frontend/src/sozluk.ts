@@ -721,6 +721,17 @@ export const ARAYUZ: Record<string, string> = {
   "Tarihsiz": "No date",
   "Son tamamlananlar": "Recently done",
   "… alıntı …": "… quoted text …",
+  "Telefon bildirimleri": "Phone notifications",
+  "Lepus Posta telefon uygulaması yeni postayı Firebase Cloud Messaging ile bildirir. Firebase konsolunda Proje ayarları › Hizmet hesapları › Yeni özel anahtar oluştur ile indirdiğiniz JSON dosyasını yükleyin.": "The Lepus Posta phone app announces new mail through Firebase Cloud Messaging. Upload the JSON file you download in the Firebase console under Project settings › Service accounts › Generate new private key.",
+  "Firebase projesi: {0}": "Firebase project: {0}",
+  "Bildirimi açık telefon: {0}": "Phones with notifications on: {0}",
+  "Anahtar yüklenmedi; telefonlara bildirim gitmez.": "No key uploaded; phones get no notifications.",
+  "Anahtarı değiştir": "Replace key",
+  "Anahtar dosyası yükle": "Upload key file",
+  "Anahtar kaydedildi.": "Key saved.",
+  "Deneme bildirimi gönderildi ({0} telefon).": "Test notification sent ({0} phones).",
+  "Telefonuma deneme gönder": "Send a test to my phone",
+  "Anahtar silinsin mi? Telefonlara bildirim gitmez.": "Delete the key? Phones will get no notifications.",
 }
 
 export const SUNUCU: Record<string, string> = {
@@ -899,4 +910,12 @@ export const SUNUCU: Record<string, string> = {
   "OpenRouter (çok model)": "OpenRouter (many models)",
   "{0} (hızlı, ekonomik)": "{0} (fast, low cost)",
   "tüm hesaplarım": "all my accounts",
+  "Dosya JSON değil.": "The file is not JSON.",
+  "Bu bir Firebase hizmet hesabı anahtarı değil (Project settings › Service accounts › Generate new private key).": "This is not a Firebase service account key (Project settings › Service accounts › Generate new private key).",
+  "Anahtardaki özel anahtar okunamadı.": "The private key in the file could not be read.",
+  "Önce Firebase hizmet hesabı anahtarını yükleyin.": "Upload the Firebase service account key first.",
+  "Telefon uygulamasından bildirim açık giriş yapılmamış.": "Nobody has signed in from the phone app with notifications on.",
+  "Google'a bağlanılamadı: {0}": "Could not reach Google: {0}",
+  "Bildirim gönderilemedi; anahtarın bu Firebase projesine ait olduğunu denetleyin.": "The notification could not be sent; check that the key belongs to this Firebase project.",
+  "Bu telefonun kaydı geçerli değil. Şifrenizle yeniden giriş yapın.": "This phone's registration is no longer valid. Sign in again with your password.",
 }

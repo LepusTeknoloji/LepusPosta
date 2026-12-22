@@ -29,10 +29,21 @@ interface Durum {
 const Baglam = createContext<Durum | null>(null)
 const HESAP_ANAHTARI = 'lp_hesap'
 
+/** Telefon uygulamasının içinde açıksa (WebView) ona haber verir: çıkışta ve oturum düşünce native giriş ekranı açılır. */
+function telefona(ileti: object) {
+  const w = window as unknown as { ReactNativeWebView?: { postMessage: (s: string) => void } }
+  w.ReactNativeWebView?.postMessage(JSON.stringify(ileti))
+}
+
 export function DurumSaglayici({ children }: { children: ReactNode }) {
   const [kullanici, setKullanici] = useState<Kullanici | null>(null)
   const [hesaplar, setHesaplar] = useState<Hesap[]>([])
-  const [seciliId, setSeciliId] = useState<number | null>(() => Number(localStorage.getItem(HESAP_ANAHTARI)) || null)
+  // ?h=<hesap>: telefon bildiriminden gelen bağlantı o hesabı seçer
+  const [seciliId, setSeciliId] = useState<number | null>(() => {
+    const h = Number(new URLSearchParams(location.search).get('h'))
+    if (h) localStorage.setItem(HESAP_ANAHTARI, String(h))
+    return h || Number(localStorage.getItem(HESAP_ANAHTARI)) || null
+  })
   const [okunmamis, setOkunmamis] = useState<Record<string, number | null>>({})
   const [etiketler, setEtiketler] = useState<Etiket[]>([])
   const [bildirimler, setBildirimler] = useState<Bildirim[]>([])
@@ -88,7 +99,7 @@ export function DurumSaglayici({ children }: { children: ReactNode }) {
     return () => { clearInterval(t); clearInterval(t2) }
   }, [kullanici, etiketleriYenile, okunmamisYenile, onaySayiYenile])
   useEffect(() => {
-    const dustu = () => setKullanici(null)
+    const dustu = () => { setKullanici(null); telefona({ tip: 'oturum', sonra: location.pathname + location.search }) }
     window.addEventListener('lp-oturum-dustu', dustu)
     return () => window.removeEventListener('lp-oturum-dustu', dustu)
   }, [])
@@ -106,6 +117,7 @@ export function DurumSaglayici({ children }: { children: ReactNode }) {
   const cikis = useCallback(async () => {
     await api.post('/api/cikis').catch(() => {})
     setKullanici(null)
+    telefona({ tip: 'cikis' })
   }, [])
 
   const deger: Durum = { kullanici, hesaplar, hesap, hesapSec, okunmamis, okunmamisYenile, okunmamisAzalt, etiketler,

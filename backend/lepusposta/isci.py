@@ -1,4 +1,4 @@
-"""Arka plan işçisi: kurallar (2 dk), ajanlar, hatırlatmalar, gece temizliği ve takvim davet taraması (10 dk). Tek kopya çalışır (PG kilidi).
+"""Arka plan işçisi: kurallar (2 dk), telefon bildirimleri (1 dk), ajanlar, hatırlatmalar, gece temizliği ve takvim davet taraması (10 dk). Tek kopya çalışır (PG kilidi).
 Çalıştırma: uv run python -m lepusposta.isci"""
 import logging
 import time
@@ -6,7 +6,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import ayar, db, depo
 from .posta import kurallar, takvim
-from . import gorev, moduller, temizlik
+from . import bildirim, gorev, moduller, temizlik
 from .yz import ajan
 from .posta.istemci import PostaHatasi
 
@@ -48,6 +48,12 @@ def calis():
                     if n:
                         log.info("Kurallar %d postaya uygulandı", n)
                 # Ajanlar her turda: zamanı gelenler, kural kuyruğu; yeni posta ajanları 2 dakikada bir
+                # Telefon bildirimleri her turda; kuralı olan hesaplar yalnız kurallar uygulandıktan sonra
+                try:
+                    if n := bildirim.turu(min(ayar.ISCI_PARALEL, 8), kurallar_calisti=(son_kural == bas)):
+                        log.info("%d telefon bildirimi gönderildi", n)
+                except Exception:
+                    log.exception("Telefon bildirimleri")
                 n = ajan.isci_turu(min(ayar.ISCI_PARALEL, 8), yeni_posta=(son_kural == bas))
                 if n:
                     log.info("%d ajan çalıştı", n)
