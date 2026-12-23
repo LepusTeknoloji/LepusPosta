@@ -8,7 +8,7 @@ import Ajanlar, { AjanDuzenle, AjanGecmis, Onaylar } from './sayfalar/Ajanlar'
 import Giris from './sayfalar/Giris'
 import Kurulum from './sayfalar/Kurulum'
 import Kurallar from './sayfalar/Kurallar'
-import { ModulSayfasi, ModulYonetimi } from './moduller'
+import { ModulSayfasi } from './moduller'
 import Posta from './sayfalar/Posta'
 import Profil from './sayfalar/Profil'
 import Takvim from './sayfalar/Takvim'
@@ -43,7 +43,7 @@ export default function App() {
           <Route path="/profil" element={<Profil />} />
           <Route path="/profil/:bolum" element={<Profil />} />
           <Route path="/yonetim" element={<Yonetim />} />
-          <Route path="/yonetim/moduller" element={<ModulYonetimi />} />
+          <Route path="/yonetim/:bolum" element={<Yonetim />} />
           <Route path="/m/:ad/*" element={<ModulSayfasi />} />
           <Route path="*" element={<Navigate to="/posta" replace />} />
         </Routes>

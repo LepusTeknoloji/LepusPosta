@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useState } from 'react'
+import { NavLink, useParams } from 'react-router-dom'
 import { api } from '../api'
 import { Modal } from '../bilesenler'
 import { useDurum } from '../durum'
 import { cev, YEREL } from '../dil'
+import { ModulYonetimi } from '../moduller'
 
 interface Alan { id: number; alan: string; imap_host: string; imap_port: number; smtp_host: string; smtp_port: number; ad_denetimi: boolean; kullanici: number }
 interface Fcm { var: boolean; proje: string; hesap: string; telefon: number }
@@ -10,7 +12,9 @@ interface Uye { id: number; ad: string; email: string; rol: string; aktif: boole
 const BOS = { alan: '', imap_host: '', imap_port: 993, smtp_host: '', smtp_port: 465, ad_denetimi: false }
 const tarih = (s: string | null) => s ? new Date(s).toLocaleString(YEREL, { dateStyle: 'short', timeStyle: 'short' }) : '—'
 
+// Profil sayfası gibi: solda bölümler, sağda seçilen bölüm (sayfa alta doğru uzamaz)
 export default function Yonetim() {
+  const { bolum = '' } = useParams()
   const { kullanici, bildir, hataBildir } = useDurum()
   const [alanlar, setAlanlar] = useState<Alan[]>([])
   const [uyeler, setUyeler] = useState<Uye[]>([])
@@ -30,8 +34,17 @@ export default function Yonetim() {
   }
 
   return (
-    <div className="sayfa">
-      <div className="kart">
+    <div className="sayfa profil">
+      <nav className="profil-menu">
+        <div className="profil-kimlik"><div className="avatar">🛡</div>
+          <div><b>{cev('Yönetim')}</b><small>{kullanici.firma}</small></div></div>
+        <NavLink to="/yonetim" end>{cev('Alan adları')}</NavLink>
+        <NavLink to="/yonetim/kullanicilar">{cev('Kullanıcılar')}</NavLink>
+        <NavLink to="/yonetim/bildirim">{cev('Telefon bildirimleri')}</NavLink>
+        <NavLink to="/yonetim/moduller">{cev('Ek modüller')}</NavLink>
+      </nav>
+      <div className="profil-icerik">
+      {bolum === '' && <div className="kart">
         <div className="kart-ust"><h3>{cev('Alan adları')}</h3><button className="btn ana" onClick={() => setF({ ...BOS })}>{cev('+ Alan adı')}</button></div>
         <p className="ipucu" style={{ marginTop: 0 }}>{cev('Yalnız bu alan adlarındaki adresler kendi posta şifreleriyle giriş yapabilir.')}</p>
         <div className="tablo-kap"><table className="tablo">
@@ -41,9 +54,9 @@ export default function Yonetim() {
               <td><button className="btn kucuk" onClick={() => setF({ ...a })}>{cev('Değiştir')}</button></td></tr>
           ))}</tbody>
         </table></div>
-      </div>
+      </div>}
 
-      <div className="kart">
+      {bolum === 'kullanicilar' && <div className="kart">
         <h3>{cev('Kullanıcılar')}</h3>
         <div className="tablo-kap"><table className="tablo">
           <thead><tr><th>{cev('Ad')}</th><th>{cev('E-posta')}</th><th>{cev('Rol')}</th><th>{cev('Son giriş')}</th><th>{cev('Son etkinlik')}</th><th>{cev('Durum')}</th></tr></thead>
@@ -62,9 +75,9 @@ export default function Yonetim() {
           ))}</tbody>
         </table></div>
         <p className="ipucu">{cev('Kullanıcılar ilk girişte kendiliğinden oluşur. Kapatılan kullanıcı giriş yapamaz ve rehberde görünmez.')}</p>
-      </div>
+      </div>}
 
-      <div className="kart">
+      {bolum === 'bildirim' && <div className="kart">
         <h3>{cev('Telefon bildirimleri')}</h3>
         <p className="ipucu" style={{ marginTop: 0 }}>{cev('Lepus Posta telefon uygulaması yeni postayı Firebase Cloud Messaging ile bildirir. Firebase konsolunda Proje ayarları › Hizmet hesapları › Yeni özel anahtar oluştur ile indirdiğiniz JSON dosyasını yükleyin.')}</p>
         {fcm?.var
@@ -86,6 +99,9 @@ export default function Yonetim() {
             try { await api.del('/api/yonetim/bildirim'); yukle() } catch (x) { hataBildir(x) }
           }}>{cev('Sil')}</button>}
         </div>
+      </div>}
+
+      {bolum === 'moduller' && <ModulYonetimi gomulu />}
       </div>
 
       {f && (

@@ -114,6 +114,7 @@ export const ARAYUZ: Record<string, string> = {
   "{0} açıldı.": "{0} is now on.",
   "{0} kapatılsın mı? Verisi silinmez.": "Turn off {0}? Its data is not deleted.",
   "Ek modüller": "Add-on modules",
+  "Yönetim": "Administration",
   "Ek modüller ayrı kurulur ve lisans anahtarıyla açılır. Kurulum klasörü:": "Add-on modules are installed separately and unlocked with a licence key. Install folder:",
   "Kurulu ek modül yok.": "No add-on modules installed.",
   "Açık": "On",

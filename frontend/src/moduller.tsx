@@ -76,13 +76,14 @@ interface YonetimModul extends ModulOzet {
   lisans: { musteri?: string; bitis?: string; no?: string } | null
 }
 
-export function ModulYonetimi() {
+/** Yönetim › Ek modüller içinde (gomulu) ya da tek başına sayfa olarak. */
+export function ModulYonetimi({ gomulu = false }: { gomulu?: boolean }) {
   const { kullanici, bildir, hataBildir } = useDurum()
   const [v, setV] = useState<{ moduller: YonetimModul[]; hatalar: Record<string, string>; dizin: string } | null>(null)
   const [lisans, setLisans] = useState<Record<string, string>>({})
   const yukle = () => { api.get<typeof v>('/api/moduller/yonetim').then(setV).catch(hataBildir) }
   useEffect(yukle, [hataBildir])
-  if (kullanici?.rol !== 'yonetici') return <div className="sayfa"><div className="kart">{cev('Bu sayfa yalnız yöneticiler içindir.')}</div></div>
+  if (kullanici?.rol !== 'yonetici') return <div className={gomulu ? '' : 'sayfa'}><div className="kart">{cev('Bu sayfa yalnız yöneticiler içindir.')}</div></div>
   const ac = async (m: YonetimModul) => {
     try {
       await api.post(`/api/moduller/${m.ad}/ac`, { lisans: lisans[m.ad] ?? '' })
@@ -93,8 +94,7 @@ export function ModulYonetimi() {
     if (!confirm(cev('{0} kapatılsın mı? Verisi silinmez.', m.baslik))) return
     try { await api.post(`/api/moduller/${m.ad}/kapat`); modulleriYenile(); yukle() } catch (x) { hataBildir(x) }
   }
-  return (
-    <div className="sayfa">
+  const ic = (
       <div className="kart">
         <h3>{cev('Ek modüller')}</h3>
         <p className="ipucu" style={{ marginTop: 0 }}>{cev('Ek modüller ayrı kurulur ve lisans anahtarıyla açılır. Kurulum klasörü:')} <code>{v?.dizin}</code></p>
@@ -115,7 +115,7 @@ export function ModulYonetimi() {
         ))}
         {v && Object.entries(v.hatalar).map(([yol, h]) => <p key={yol} className="ipucu" style={{ color: 'var(--kirmizi, #b91c1c)' }}>{yol}: {h}</p>)}
       </div>
-    </div>
   )
+  return gomulu ? ic : <div className="sayfa">{ic}</div>
 }
 
