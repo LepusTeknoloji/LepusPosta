@@ -5,6 +5,7 @@ import { Modal } from '../bilesenler'
 import { useDurum } from '../durum'
 import { cev, YEREL } from '../dil'
 import { ModulYonetimi } from '../moduller'
+import YzIstekleri from './YzIstekleri'
 
 interface Alan { id: number; alan: string; imap_host: string; imap_port: number; smtp_host: string; smtp_port: number; ad_denetimi: boolean; kullanici: number }
 interface Fcm { var: boolean; proje: string; hesap: string; telefon: number }
@@ -34,13 +35,14 @@ export default function Yonetim() {
   }
 
   return (
-    <div className="sayfa profil">
+    <div className={`sayfa profil${bolum === 'yz-istekleri' ? ' genis' : ''}`}>
       <nav className="profil-menu">
         <div className="profil-kimlik"><div className="avatar">🛡</div>
           <div><b>{cev('Yönetim')}</b><small>{kullanici.firma}</small></div></div>
         <NavLink to="/yonetim" end>{cev('Alan adları')}</NavLink>
         <NavLink to="/yonetim/kullanicilar">{cev('Kullanıcılar')}</NavLink>
         <NavLink to="/yonetim/bildirim">{cev('Telefon bildirimleri')}</NavLink>
+        <NavLink to="/yonetim/yz-istekleri">{cev('Yapay zekâ istekleri')}</NavLink>
         <NavLink to="/yonetim/moduller">{cev('Ek modüller')}</NavLink>
       </nav>
       <div className="profil-icerik">
@@ -100,6 +102,8 @@ export default function Yonetim() {
           }}>{cev('Sil')}</button>}
         </div>
       </div>}
+
+      {bolum === 'yz-istekleri' && <YzIstekleri />}
 
       {bolum === 'moduller' && <ModulYonetimi gomulu />}
       </div>

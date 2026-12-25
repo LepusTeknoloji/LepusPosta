@@ -1,7 +1,7 @@
 """Yönetim: alan adları ve kullanıcılar (yalnız yönetici)."""
 import re
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
 from .. import bildirim, db
@@ -123,3 +123,33 @@ def bildirim_dene(k=Depends(yonetici)):
     if "tamam" not in sonuc:
         raise HTTPException(502, "Bildirim gönderilemedi; anahtarın bu Firebase projesine ait olduğunu denetleyin.")
     return {"gonderilen": sonuc.count("tamam")}
+
+
+# ---------------------------------------------------------------- yapay zekâ istekleri
+_ISTEK = ("SELECT i.id, i.zaman, i.is_turu, i.saglayici, i.model, i.adim, i.sure_ms, i.giris_token, i.cikis_token, "
+          "i.tutar_usd::float AS tutar_usd, i.basarili, i.http_durum, i.hata, i.kullanici_id, u.ad AS kullanici{ek} "
+          "FROM yz_istekler i JOIN kullanicilar u ON u.id=i.kullanici_id WHERE u.firma_id=%s")
+
+
+@r.get("/yz-istekler")
+def yz_istekler(gun: int = Query(7, ge=1, le=30), kullanici: int | None = None, is_turu: str = "", saglayici: str = "",
+                hatali: bool = False, once: int | None = None, k=Depends(yonetici)):
+    """En yeniler önce, 100'er. Daha eskisi için once = son satırın id'si."""
+    sql, p = _ISTEK.format(ek="") + " AND i.zaman >= now() - make_interval(days => %s)", [k["firma_id"], gun]
+    for kosul, deger in (("i.kullanici_id=%s", kullanici), ("i.is_turu=%s", is_turu), ("i.saglayici=%s", saglayici),
+                         ("i.id < %s", once)):
+        if deger:
+            sql += " AND " + kosul
+            p.append(deger)
+    if hatali:
+        sql += " AND NOT i.basarili"
+    satirlar = db.sorgu(sql + " ORDER BY i.id DESC LIMIT 101", p)
+    return {"satirlar": satirlar[:100], "devam": len(satirlar) > 100}
+
+
+@r.get("/yz-istekler/{iid}")
+def yz_istek(iid: int, k=Depends(yonetici)):
+    s = db.tek(_ISTEK.format(ek=", i.hata_yaniti, i.yapi, i.ajan_id, i.calisma_id") + " AND i.id=%s", (k["firma_id"], iid))
+    if not s:
+        raise HTTPException(404, "İstek kaydı bulunamadı")
+    return s

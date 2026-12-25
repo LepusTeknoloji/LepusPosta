@@ -15,7 +15,7 @@ SAGLAYICILAR = {
                   "modeller": {"claude-haiku-5-5": "Claude Haiku 5.5 (hızlı, ekonomik)", "claude-sonnet-5-5": "Claude Sonnet 5.5"}},
     "openai": {"ad": "ChatGPT (OpenAI)", "onek": "sk-", "modeller": {"gpt-4.1-mini": "GPT-4.1 mini", "gpt-4.1": "GPT-4.1"}},
     "deepseek": {"ad": "DeepSeek", "onek": "sk-", "modeller": {"deepseek-chat": "DeepSeek Chat", "deepseek-reasoner": "DeepSeek Reasoner"}},
-    "gemini": {"ad": "Gemini (Google)", "onek": "", "modeller": {"gemini-2.5-flash": "Gemini 2.5 Flash", "gemini-2.5-pro": "Gemini 2.5 Pro"}},
+    "gemini": {"ad": "Gemini (Google)", "onek": "", "modeller": {"gemini-3.1-flash-lite": "Gemini 3.1 Flash-Lite", "gemini-2.5-flash": "Gemini 2.5 Flash", "gemini-2.5-pro": "Gemini 2.5 Pro"}},
     "openrouter": {"ad": "OpenRouter (çok model)", "onek": "sk-or-", "modeller": {}},
 }
 

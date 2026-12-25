@@ -391,6 +391,8 @@ class Calistirma:
             "RETURNING id", (self.ajan.get("id"), self.kid, self.tetik, self.deneme, len(postalar or [])))["id"]
         araclar = [a for i in sorted(self.izinler) for a in ARACLAR[i]]
         k = saglayici.konusma(self.ayar, self.sistem_metni(), araclar, 6000)
+        k.is_turu = "ajan_deneme" if self.deneme else "ajan"
+        k.ajan_id, k.calisma_id = self.ajan.get("id"), self.calisma_id
         k.kullanici(self.ilk_mesaj(postalar))
         ozet, durum, hata = "", "tamam", None
         try:

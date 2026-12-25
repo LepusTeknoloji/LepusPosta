@@ -7,7 +7,7 @@ from concurrent.futures import ThreadPoolExecutor
 from . import ayar, db, depo
 from .posta import kurallar, takvim
 from . import bildirim, gorev, moduller, temizlik
-from .yz import ajan
+from .yz import ajan, istek_kaydi
 from .posta.istemci import PostaHatasi
 
 log = logging.getLogger("isci")
@@ -67,6 +67,7 @@ def calis():
                     log.info("Ek modüller: %d iş", n)
                 if time.time() - son_takvim > TAKVIM_ARALIK:
                     davetleri_tara()
+                    istek_kaydi.temizle()
                     son_takvim = time.time()
             except Exception:
                 log.exception("İşçi döngüsü")
