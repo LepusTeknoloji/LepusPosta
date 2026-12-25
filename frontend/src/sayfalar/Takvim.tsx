@@ -6,11 +6,13 @@ import timeGridPlugin from '@fullcalendar/timegrid'
 import listPlugin from '@fullcalendar/list'
 import interactionPlugin from '@fullcalendar/interaction'
 import trLocale from '@fullcalendar/core/locales/tr'
+import enLocale from '@fullcalendar/core/locales/en-gb'
 import type { EventApi, EventSourceFuncArg, EventSourceInput } from '@fullcalendar/core'
 import { api, q } from '../api'
 import { Modal } from '../bilesenler'
 import { useDurum } from '../durum'
 import { GorevModal } from '../gorevform'
+import { cev, dil, YEREL } from '../dil'
 
 interface OlayForm { kayit?: number; baslik: string; tum_gun: boolean; baslangic: string; bitis: string; yer: string; aciklama: string; hesap: string; katilimcilar: string
   toplanti: string; ozel: boolean; sahip: string }
@@ -18,7 +20,7 @@ type Yetki = 'mesgul' | 'gor' | 'duzenle'
 interface Verilen { kullanici_id: number; ad: string; email: string; yetki: Yetki }
 interface Acilan { sahip_id: number; ad: string; email: string; yetki: Yetki; renk: string }
 interface Paylasimlar { verdiklerim: Verilen[]; bana_acilan: Acilan[] }
-const YETKI_YAZI: Record<Yetki, string> = { mesgul: 'Yalnız meşgul saatleri', gor: 'Ayrıntılarıyla görür', duzenle: 'Görür ve düzenler' }
+const YETKI_YAZI: Record<Yetki, string> = { mesgul: cev('Yalnız meşgul saatleri'), gor: cev('Ayrıntılarıyla görür'), duzenle: cev('Görür ve düzenler') }
 interface OlayOzellik { kayit: number; sahip: number; yetki: string; kaynak: string; yer: string; aciklama: string; duzenleyen: string
   katilimcilar: { email: string; ad: string; durum: string }[]; tekrar: boolean; hesap: number | null; toplanti: string; ozel: boolean; duzenlenebilir: boolean }
 const gizliOku = () => { try { return new Set<number>(JSON.parse(localStorage.getItem('lp_takvim_gizli') || '[]')) } catch { return new Set<number>() } }
@@ -51,9 +53,9 @@ export default function Takvim() {
   const duzenlenebilenler = paylasim.bana_acilan.filter(a => a.yetki === 'duzenle')
 
   const tara = () => {
-    setTarama('Postalar taranıyor…')
+    setTarama(cev('Postalar taranıyor…'))
     api.post<{ yeni: number; hatalar: string[] }>('/api/takvim/tara').then(r => {
-      setTarama((r.yeni ? `${r.yeni} davet işlendi.` : 'Yeni davet yok.') + (r.hatalar.length ? ' ' + r.hatalar.join(' · ') : ''))
+      setTarama((r.yeni ? cev('{0} davet işlendi.', r.yeni) : cev('Yeni davet yok.')) + (r.hatalar.length ? ' ' + r.hatalar.join(' · ') : ''))
       yenile()
     }).catch(e => setTarama(e.message))
   }
@@ -84,12 +86,12 @@ export default function Takvim() {
     try {
       const r = await api.post<{ davet_gonderildi: boolean }>('/api/takvim/olaylar', v)
       setForm(null)
-      bildir(r.davet_gonderildi ? 'Kaydedildi, davetler gönderildi.' : 'Kaydedildi.')
+      bildir(r.davet_gonderildi ? cev('Kaydedildi, davetler gönderildi.') : cev('Kaydedildi.'))
     } catch (x) { hataBildir(x) } finally { setBekle(false); yenile() }
   }
 
   const sil = async (kayit: number, sahip?: string) => {
-    if (!confirm(sahip ? 'Bu etkinlik paylaşılan takvimden silinsin mi?' : 'Bu etkinlik takviminizden kaldırılsın mı?')) return
+    if (!confirm(sahip ? cev('Bu etkinlik paylaşılan takvimden silinsin mi?') : cev('Bu etkinlik takviminizden kaldırılsın mı?'))) return
     try { await api.del(`/api/takvim/olaylar/${kayit}${q({ sahip })}`); setForm(null); setDetay(null); yenile() } catch (x) { hataBildir(x) }
   }
 
@@ -125,7 +127,7 @@ export default function Takvim() {
       <div className="takvim-ust">
         <div className="lejant">
           {hesaplar.filter(h => h.sifre_var).map(h => <span key={h.id} style={{ ['--r' as string]: h.renk }}>{h.email}</span>)}
-          <span style={{ ['--r' as string]: '#64748b' }}>Kişisel</span>
+          <span style={{ ['--r' as string]: '#64748b' }}>{cev('Kişisel')}</span>
           {paylasim.bana_acilan.map(a => (
             <label key={a.sahip_id} className="paylasilan" style={{ ['--r' as string]: a.renk }} title={`${a.email} · ${YETKI_YAZI[a.yetki]}`}>
               <input type="checkbox" checked={!gizli.has(a.sahip_id)} onChange={e => goster(a.sahip_id, e.target.checked)} /> {a.ad || a.email}
@@ -133,21 +135,21 @@ export default function Takvim() {
           ))}
           <span className="ipucu" style={{ ['--r' as string]: 'transparent' }}>{tarama}</span>
         </div>
-        <label className="onay" title="“Takvimde göster” işaretli görevler"><input type="checkbox" checked={gorevGoster} onChange={e => {
+        <label className="onay" title={cev('“Takvimde göster” işaretli görevler')}><input type="checkbox" checked={gorevGoster} onChange={e => {
           localStorage.setItem('lp_takvim_gorev', e.target.checked ? '1' : '0'); setGorevGoster(e.target.checked)
-        }} /> Görevler</label>
-        <button className="btn" onClick={tara}>↻ Postadan davetleri al</button>
-        <button className="btn" onClick={() => setPaylasimAc(true)} title="Takviminizi ekip arkadaşlarınıza açın">👥 Paylaş</button>
-        <button className="btn ana" onClick={() => yeniOlay()}>+ Etkinlik</button>
+        }} /> {cev('Görevler')}</label>
+        <button className="btn" onClick={tara}>{cev('↻ Postadan davetleri al')}</button>
+        <button className="btn" onClick={() => setPaylasimAc(true)} title={cev('Takviminizi ekip arkadaşlarınıza açın')}>{cev('👥 Paylaş')}</button>
+        <button className="btn ana" onClick={() => yeniOlay()}>{cev('+ Etkinlik')}</button>
       </div>
       <div className="takvim-kap">
-        <FullCalendar ref={takvim} plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]} locale={trLocale}
+        <FullCalendar ref={takvim} plugins={[dayGridPlugin, timeGridPlugin, listPlugin, interactionPlugin]} locale={dil === 'tr' ? trLocale : enLocale}
           height="100%" firstDay={1} nowIndicator navLinks selectable selectMirror longPressDelay={400}
           initialView={dar() ? 'listWeek' : 'dayGridMonth'}
           headerToolbar={dar()
             ? { left: 'prev,next today', center: 'title', right: 'listWeek,timeGridDay,dayGridMonth' }
             : { left: 'prev,next today', center: 'title', right: 'dayGridMonth,timeGridWeek,timeGridDay,listMonth' }}
-          buttonText={{ listWeek: 'Ajanda', listMonth: 'Ajanda' }}
+          buttonText={{ listWeek: cev('Ajanda'), listMonth: cev('Ajanda') }}
           eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
           eventSources={kaynaklar}
           select={s => yeniOlay(s.startStr, s.endStr, s.allDay)}
@@ -158,22 +160,22 @@ export default function Takvim() {
       {detay && p && (
         <Modal baslik={detay.title} kapat={() => setDetay(null)}>
           <div style={{ lineHeight: 1.8 }}>
-            <div>🕑 {detay.start?.toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: detay.allDay ? undefined : 'short' })}
-              {detay.end && ' – ' + detay.end.toLocaleString('tr-TR', { dateStyle: 'medium', timeStyle: detay.allDay ? undefined : 'short' })}
-              {p.tekrar && ' · tekrarlı'}</div>
-            {sahipBilgi && <div>🗓 {sahipBilgi.ad || sahipBilgi.email} takvimi</div>}
+            <div>🕑 {detay.start?.toLocaleString(YEREL, { dateStyle: 'medium', timeStyle: detay.allDay ? undefined : 'short' })}
+              {detay.end && ' – ' + detay.end.toLocaleString(YEREL, { dateStyle: 'medium', timeStyle: detay.allDay ? undefined : 'short' })}
+              {p.tekrar && (' ' + cev('· tekrarlı'))}</div>
+            {sahipBilgi && <div>🗓 {cev('{0} takvimi', sahipBilgi.ad || sahipBilgi.email)}</div>}
             {p.yer && <div>📍 {p.yer}</div>}
-            {p.toplanti && <div>📹 <a href={p.toplanti} target="_blank" rel="noopener noreferrer">Görüşmeye katıl</a></div>}
-            {p.ozel && !sahipBilgi && <div className="ipucu">🔒 Özel: paylaştığınız kişiler yalnız “meşgul” görür</div>}
-            {p.duzenleyen && <div>👤 Düzenleyen: {p.duzenleyen}</div>}
+            {p.toplanti && <div>📹 <a href={p.toplanti} target="_blank" rel="noopener noreferrer">{cev('Görüşmeye katıl')}</a></div>}
+            {p.ozel && !sahipBilgi && <div className="ipucu">{cev('🔒 Özel: paylaştığınız kişiler yalnız “meşgul” görür')}</div>}
+            {p.duzenleyen && <div>{cev('👤 Düzenleyen:')} {p.duzenleyen}</div>}
             {p.katilimcilar.length > 0 && <div>👥 {p.katilimcilar.map(k => `${k.ad || k.email} ${durumYazi[k.durum] || ''}`).join(', ')}</div>}
             {p.aciklama && <div style={{ whiteSpace: 'pre-wrap', marginTop: 8 }}>{p.aciklama}</div>}
-            {p.yetki !== 'mesgul' && <div className="ipucu" style={{ marginTop: 8 }}>{p.kaynak === 'posta' ? 'Postadaki davetten alındı' : 'LepusPosta’da oluşturuldu'}</div>}
+            {p.yetki !== 'mesgul' && <div className="ipucu" style={{ marginTop: 8 }}>{p.kaynak === 'posta' ? cev('Postadaki davetten alındı') : cev('LepusPosta’da oluşturuldu')}</div>}
           </div>
           <div className="butonlar">
             {(!sahipBilgi || p.duzenlenebilir) && <button className="btn kirmizi" style={{ marginRight: 'auto' }}
-              onClick={() => sil(p.kayit, sahipBilgi ? String(p.sahip) : undefined)}>{sahipBilgi ? 'Sil' : 'Takvimden kaldır'}</button>}
-            <button className="btn" onClick={() => setDetay(null)}>Kapat</button>
+              onClick={() => sil(p.kayit, sahipBilgi ? String(p.sahip) : undefined)}>{sahipBilgi ? cev('Sil') : cev('Takvimden kaldır')}</button>}
+            <button className="btn" onClick={() => setDetay(null)}>{cev('Kapat')}</button>
             {p.duzenlenebilir && (
               <button className="btn ana" onClick={() => {
                 const tum = detay.allDay
@@ -185,48 +187,48 @@ export default function Takvim() {
                   katilimcilar: p.katilimcilar.map(k => k.email).join(', '), toplanti: p.toplanti, ozel: p.ozel,
                   sahip: sahipBilgi ? String(p.sahip) : '' })
                 setDetay(null)
-              }}>Düzenle</button>
+              }}>{cev('Düzenle')}</button>
             )}
           </div>
         </Modal>
       )}
 
       {form && (
-        <Modal baslik={form.kayit ? 'Etkinliği düzenle' : 'Yeni etkinlik'} kapat={() => setForm(null)}>
+        <Modal baslik={form.kayit ? cev('Etkinliği düzenle') : cev('Yeni etkinlik')} kapat={() => setForm(null)}>
           <form onSubmit={kaydet}>
             <div className="izgara">
-              <div className="alan tam"><label>Başlık *</label><input value={form.baslik} onChange={e => setForm({ ...form, baslik: e.target.value })} required autoFocus /></div>
-              <div className="alan tam"><label className="onay"><input type="checkbox" checked={form.tum_gun} onChange={e => tumGun(e.target.checked)} /> Tüm gün</label></div>
-              <div className="alan"><label>Başlangıç *</label><input type={form.tum_gun ? 'date' : 'datetime-local'} value={form.baslangic} onChange={e => setForm({ ...form, baslangic: e.target.value })} required /></div>
-              <div className="alan"><label>Bitiş</label><input type={form.tum_gun ? 'date' : 'datetime-local'} value={form.bitis} onChange={e => setForm({ ...form, bitis: e.target.value })} /></div>
-              <div className="alan tam"><label>Yer</label><input value={form.yer} onChange={e => setForm({ ...form, yer: e.target.value })} /></div>
-              <div className="alan tam"><label>Görüntülü görüşme</label>
+              <div className="alan tam"><label>{cev('Başlık *')}</label><input value={form.baslik} onChange={e => setForm({ ...form, baslik: e.target.value })} required autoFocus /></div>
+              <div className="alan tam"><label className="onay"><input type="checkbox" checked={form.tum_gun} onChange={e => tumGun(e.target.checked)} /> {cev('Tüm gün')}</label></div>
+              <div className="alan"><label>{cev('Başlangıç *')}</label><input type={form.tum_gun ? 'date' : 'datetime-local'} value={form.baslangic} onChange={e => setForm({ ...form, baslangic: e.target.value })} required /></div>
+              <div className="alan"><label>{cev('Bitiş')}</label><input type={form.tum_gun ? 'date' : 'datetime-local'} value={form.bitis} onChange={e => setForm({ ...form, bitis: e.target.value })} /></div>
+              <div className="alan tam"><label>{cev('Yer')}</label><input value={form.yer} onChange={e => setForm({ ...form, yer: e.target.value })} /></div>
+              <div className="alan tam"><label>{cev('Görüntülü görüşme')}</label>
                 <div className="satir-giris">
                   <input type="url" value={form.toplanti} onChange={e => setForm({ ...form, toplanti: e.target.value })} placeholder="https://… (Jitsi, Meet, Teams, Zoom)" pattern="https?://.+" />
-                  {jitsi && <button type="button" className="btn" onClick={jitsiOdasi}>Jitsi odası</button>}
+                  {jitsi && <button type="button" className="btn" onClick={jitsiOdasi}>{cev('Jitsi odası')}</button>}
                 </div>
-                <span className="ipucu">Davette ve takvimde “Görüşmeye katıl” bağlantısı olarak görünür.</span></div>
-              <div className="alan tam"><label>Açıklama</label><textarea style={{ minHeight: 80 }} value={form.aciklama} onChange={e => setForm({ ...form, aciklama: e.target.value })} /></div>
-              {(duzenlenebilenler.length > 0 || form.sahip) && <div className="alan tam"><label>Takvim</label>
+                <span className="ipucu">{cev('Davette ve takvimde “Görüşmeye katıl” bağlantısı olarak görünür.')}</span></div>
+              <div className="alan tam"><label>{cev('Açıklama')}</label><textarea style={{ minHeight: 80 }} value={form.aciklama} onChange={e => setForm({ ...form, aciklama: e.target.value })} /></div>
+              {(duzenlenebilenler.length > 0 || form.sahip) && <div className="alan tam"><label>{cev('Takvim')}</label>
                 <select value={form.sahip} disabled={!!form.kayit} onChange={e => setForm({ ...form, sahip: e.target.value })}>
-                  <option value="">Benim takvimim</option>
+                  <option value="">{cev('Benim takvimim')}</option>
                   {duzenlenebilenler.map(a => <option key={a.sahip_id} value={a.sahip_id}>{a.ad || a.email}</option>)}
                 </select>
-                {form.sahip && <span className="ipucu">Başkasının takvimine eklenen etkinlik için davet gönderilmez.</span>}</div>}
-              <div className="alan tam"><label className="onay"><input type="checkbox" checked={form.ozel} onChange={e => setForm({ ...form, ozel: e.target.checked })} /> Özel (takvimi paylaştığınız kişiler yalnız “meşgul” görür)</label></div>
-              {!form.sahip && <><div className="alan tam"><label>Hesap</label>
+                {form.sahip && <span className="ipucu">{cev('Başkasının takvimine eklenen etkinlik için davet gönderilmez.')}</span>}</div>}
+              <div className="alan tam"><label className="onay"><input type="checkbox" checked={form.ozel} onChange={e => setForm({ ...form, ozel: e.target.checked })} /> {cev('Özel (takvimi paylaştığınız kişiler yalnız “meşgul” görür)')}</label></div>
+              {!form.sahip && <><div className="alan tam"><label>{cev('Hesap')}</label>
                 <select value={form.hesap} onChange={e => setForm({ ...form, hesap: e.target.value })}>
-                  <option value="">Kişisel (davet gönderilmez)</option>
+                  <option value="">{cev('Kişisel (davet gönderilmez)')}</option>
                   {hesaplar.filter(h => h.sifre_var).map(h => <option key={h.id} value={h.id}>{h.email}</option>)}
                 </select></div>
-              <div className="alan tam"><label>Davet edilecekler</label>
+              <div className="alan tam"><label>{cev('Davet edilecekler')}</label>
                 <input value={form.katilimcilar} onChange={e => setForm({ ...form, katilimcilar: e.target.value })} placeholder="ad@ornek.com, ikinci@ornek.com" />
-                <span className="ipucu">Doluysa seçilen hesaptan e-posta daveti (.ics) gönderilir.</span></div></>}
+                <span className="ipucu">{cev('Doluysa seçilen hesaptan e-posta daveti (.ics) gönderilir.')}</span></div></>}
             </div>
             <div className="butonlar">
-              {form.kayit && <button type="button" className="btn kirmizi" style={{ marginRight: 'auto' }} onClick={() => sil(form.kayit!, form.sahip || undefined)}>Sil</button>}
-              <button type="button" className="btn" onClick={() => setForm(null)}>Vazgeç</button>
-              <button className="btn ana" disabled={bekle}>{bekle ? 'Kaydediliyor…' : 'Kaydet'}</button>
+              {form.kayit && <button type="button" className="btn kirmizi" style={{ marginRight: 'auto' }} onClick={() => sil(form.kayit!, form.sahip || undefined)}>{cev('Sil')}</button>}
+              <button type="button" className="btn" onClick={() => setForm(null)}>{cev('Vazgeç')}</button>
+              <button className="btn ana" disabled={bekle}>{bekle ? cev('Kaydediliyor…') : cev('Kaydet')}</button>
             </div>
           </form>
         </Modal>
@@ -249,7 +251,7 @@ function PaylasimModal({ paylasim, kapat, degisti }: { paylasim: Paylasimlar; ka
   }, [email, kullanici?.email])
 
   const paylas = async (adres: string, y: Yetki) => {
-    try { await api.put('/api/takvim/paylasimlar', { email: adres, yetki: y }); setEmail(''); degisti(); bildir('Takvim paylaşıldı.') } catch (x) { hataBildir(x) }
+    try { await api.put('/api/takvim/paylasimlar', { email: adres, yetki: y }); setEmail(''); degisti(); bildir(cev('Takvim paylaşıldı.')) } catch (x) { hataBildir(x) }
   }
   const kaldir = async (yol: string, soru: string) => {
     if (!confirm(soru)) return
@@ -257,38 +259,38 @@ function PaylasimModal({ paylasim, kapat, degisti }: { paylasim: Paylasimlar; ka
   }
 
   return (
-    <Modal baslik="Takvim paylaşımı" kapat={kapat}>
+    <Modal baslik={cev('Takvim paylaşımı')} kapat={kapat}>
       <form className="paylasim-ekle" onSubmit={e => { e.preventDefault(); paylas(email, yetki) }}>
-        <input type="email" list="takvim-rehber" value={email} onChange={e => setEmail(e.target.value)} placeholder="ekip arkadaşının adresi" required autoFocus />
+        <input type="email" list="takvim-rehber" value={email} onChange={e => setEmail(e.target.value)} placeholder={cev('ekip arkadaşının adresi')} required autoFocus />
         <datalist id="takvim-rehber">{oneriler.map(o => <option key={o.email} value={o.email}>{o.ad}</option>)}</datalist>
         <select value={yetki} onChange={e => setYetki(e.target.value as Yetki)}>
           {(Object.keys(YETKI_YAZI) as Yetki[]).map(y => <option key={y} value={y}>{YETKI_YAZI[y]}</option>)}
         </select>
-        <button className="btn ana">Paylaş</button>
+        <button className="btn ana">{cev('Paylaş')}</button>
       </form>
-      <p className="ipucu">Yalnız firmanızdaki LepusPosta kullanıcılarıyla paylaşılır. “Özel” işaretli etkinlikler herkese “meşgul” görünür.</p>
+      <p className="ipucu">{cev('Yalnız firmanızdaki LepusPosta kullanıcılarıyla paylaşılır. “Özel” işaretli etkinlikler herkese “meşgul” görünür.')}</p>
 
-      <h4>Takvimimi görenler</h4>
-      {paylasim.verdiklerim.length === 0 && <p className="ipucu">Takviminizi henüz kimseyle paylaşmadınız.</p>}
+      <h4>{cev('Takvimimi görenler')}</h4>
+      {paylasim.verdiklerim.length === 0 && <p className="ipucu">{cev('Takviminizi henüz kimseyle paylaşmadınız.')}</p>}
       {paylasim.verdiklerim.map(v => (
         <div key={v.kullanici_id} className="paylasim-satir">
           <span className="ad">{v.ad || v.email}<small>{v.email}</small></span>
           <select value={v.yetki} onChange={e => paylas(v.email, e.target.value as Yetki)}>
             {(Object.keys(YETKI_YAZI) as Yetki[]).map(y => <option key={y} value={y}>{YETKI_YAZI[y]}</option>)}
           </select>
-          <button className="btn kucuk kirmizi" onClick={() => kaldir(`/api/takvim/paylasimlar/${v.kullanici_id}`, `${v.email} artık takviminizi görmesin mi?`)}>Kaldır</button>
+          <button className="btn kucuk kirmizi" onClick={() => kaldir(`/api/takvim/paylasimlar/${v.kullanici_id}`, cev('{0} artık takviminizi görmesin mi?', v.email))}>{cev('Kaldır')}</button>
         </div>
       ))}
 
-      <h4>Bana açılan takvimler</h4>
-      {paylasim.bana_acilan.length === 0 && <p className="ipucu">Henüz kimse takvimini sizinle paylaşmadı.</p>}
+      <h4>{cev('Bana açılan takvimler')}</h4>
+      {paylasim.bana_acilan.length === 0 && <p className="ipucu">{cev('Henüz kimse takvimini sizinle paylaşmadı.')}</p>}
       {paylasim.bana_acilan.map(a => (
         <div key={a.sahip_id} className="paylasim-satir" style={{ ['--r' as string]: a.renk }}>
           <span className="ad renkli">{a.ad || a.email}<small>{YETKI_YAZI[a.yetki]}</small></span>
-          <button className="btn kucuk" onClick={() => kaldir(`/api/takvim/bana-acilan/${a.sahip_id}`, `${a.email} takvimi listenizden çıkarılsın mı? Yeniden görmek için tekrar paylaşması gerekir.`)}>Listeden çıkar</button>
+          <button className="btn kucuk" onClick={() => kaldir(`/api/takvim/bana-acilan/${a.sahip_id}`, cev('{0} takvimi listenizden çıkarılsın mı? Yeniden görmek için tekrar paylaşması gerekir.', a.email))}>{cev('Listeden çıkar')}</button>
         </div>
       ))}
-      <div className="butonlar"><button className="btn" onClick={kapat}>Kapat</button></div>
+      <div className="butonlar"><button className="btn" onClick={kapat}>{cev('Kapat')}</button></div>
     </Modal>
   )
 }

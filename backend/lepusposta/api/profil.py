@@ -1,4 +1,6 @@
 """Profil ve kullanıcının kendi yapay zekâ anahtarı. Anahtar hiçbir yanıtta açık dönmez."""
+from typing import Literal
+
 from fastapi import APIRouter, Depends, HTTPException
 from pydantic import BaseModel, Field
 
@@ -13,7 +15,7 @@ SAGLAYICILAR = {
                   "modeller": {"claude-haiku-5-5": "Claude Haiku 5.5 (hızlı, ekonomik)", "claude-sonnet-5-5": "Claude Sonnet 5.5"}},
     "openai": {"ad": "ChatGPT (OpenAI)", "onek": "sk-", "modeller": {"gpt-4.1-mini": "GPT-4.1 mini", "gpt-4.1": "GPT-4.1"}},
     "deepseek": {"ad": "DeepSeek", "onek": "sk-", "modeller": {"deepseek-chat": "DeepSeek Chat", "deepseek-reasoner": "DeepSeek Reasoner"}},
-    "gemini": {"ad": "Gemini (Google)", "onek": "", "modeller": {"gemini-2.5-flash": "Gemini 2.5 Flash", "gemini-2.5-pro": "Gemini 2.5 Pro"}},
+    "gemini": {"ad": "Gemini (Google)", "onek": "", "modeller": {"gemini-3.1-flash-lite": "Gemini 3.1 Flash-Lite", "gemini-2.5-flash": "Gemini 2.5 Flash", "gemini-2.5-pro": "Gemini 2.5 Pro"}},
     "openrouter": {"ad": "OpenRouter (çok model)", "onek": "sk-or-", "modeller": {}},
 }
 
@@ -24,15 +26,26 @@ class ProfilGiris(BaseModel):
     telefon: str = ""
     imza: str = ""
     rehberde_goster: bool = True
+    dil: Literal["tr", "en"] | None = None      # None: değişmez
 
 
 @r.put("")
 def profil_kaydet(v: ProfilGiris, k=Depends(ben)):
-    db.calistir("UPDATE kullanicilar SET ad=%s, unvan=%s, telefon=%s, imza=%s, rehberde_goster=%s WHERE id=%s",
-                (v.ad.strip(), v.unvan.strip(), v.telefon.strip(), v.imza, v.rehberde_goster, k["id"]))
+    db.calistir("UPDATE kullanicilar SET ad=%s, unvan=%s, telefon=%s, imza=%s, rehberde_goster=%s, dil=coalesce(%s, dil) WHERE id=%s",
+                (v.ad.strip(), v.unvan.strip(), v.telefon.strip(), v.imza, v.rehberde_goster, v.dil, k["id"]))
     db.calistir("UPDATE hesaplar SET ad=%s WHERE kullanici_id=%s AND birincil", (v.ad.strip(), k["id"]))
     from .. import depo
     return kullanici_ozet(depo.kullanici(k["id"]))
+
+
+class DilGiris(BaseModel):
+    dil: Literal["tr", "en"]
+
+
+@r.put("/dil")
+def dil_kaydet(v: DilGiris, k=Depends(ben)):
+    db.calistir("UPDATE kullanicilar SET dil=%s WHERE id=%s", (v.dil, k["id"]))
+    return {"dil": v.dil}
 
 
 def _ai(kid: int) -> dict:

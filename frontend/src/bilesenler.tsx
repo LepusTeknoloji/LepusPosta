@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { api, basHarfler, kisiRengi, type Oneri } from './api'
 import { useDurum } from './durum'
+import { useModuller } from './moduller'
 import { Simge } from './simge'
+import { cev } from './dil'
 
 // ---------------------------------------------------------------- dışarı tıklayınca kapat
 export function useDisariTik(acik: boolean, kapat: () => void) {
@@ -24,25 +26,29 @@ export function UstCubuk({ menuDugmesi }: { menuDugmesi?: boolean }) {
   const [menu, setMenu] = useState(false)
   const ref = useDisariTik(menu, () => setMenu(false))
   const yer = useLocation()
+  const moduller = useModuller()
   useEffect(() => setMenu(false), [yer.pathname, yer.search])
   if (!kullanici) return null
   return (
     <header className={`ust ${yer.pathname.startsWith('/posta') ? 'posta-ust' : ''}`}>
-      {menuDugmesi && <button className="menu-btn" onClick={() => document.body.classList.toggle('cekmece')} aria-label="Klasörler">☰</button>}
+      {menuDugmesi && <button className="menu-btn" onClick={() => document.body.classList.toggle('cekmece')} aria-label={cev('Klasörler')}>☰</button>}
       <NavLink to="/posta" className="logo"><img src="/isaret.svg" alt="" /><span>Lepus<b>Posta</b></span></NavLink>
       <nav>
-        <NavLink to="/posta" title="Posta"><Simge ad="zarf" /><span className="nav-yazi">Posta</span></NavLink>
-        <NavLink to="/takvim" title="Takvim"><Simge ad="takvim" /><span className="nav-yazi">Takvim</span></NavLink>
-        <NavLink to="/yapilacaklar" title="Yapılacaklar"><Simge ad="gorev" /><span className="nav-yazi">Yapılacaklar</span>
-          {gorevSayi > 0 && <span className="nav-rozet" title="Bugün ve gecikmiş görevler">{gorevSayi}</span>}</NavLink>
-        <NavLink to="/adres-defteri" title="Adres defteri"><Simge ad="rehber" /><span className="nav-yazi">Adres defteri</span></NavLink>
-        <NavLink to="/ajanlar" title="Ajanlar"><Simge ad="ajan" /><span className="nav-yazi">Ajanlar</span>
-          {onaySayi > 0 && <span className="nav-rozet" title="Onayınızı bekleyen işler">{onaySayi}</span>}</NavLink>
-        <NavLink to="/yaz" className="yaz-btn" title="Yeni ileti"><Simge ad="kalem" /><span className="nav-yazi">Yeni</span></NavLink>
+        <NavLink to="/posta" title={cev('Posta')}><Simge ad="zarf" /><span className="nav-yazi">{cev('Posta')}</span></NavLink>
+        <NavLink to="/takvim" title={cev('Takvim')}><Simge ad="takvim" /><span className="nav-yazi">{cev('Takvim')}</span></NavLink>
+        <NavLink to="/yapilacaklar" title={cev('Yapılacaklar')}><Simge ad="gorev" /><span className="nav-yazi">{cev('Yapılacaklar')}</span>
+          {gorevSayi > 0 && <span className="nav-rozet" title={cev('Bugün ve gecikmiş görevler')}>{gorevSayi}</span>}</NavLink>
+        <NavLink to="/adres-defteri" title={cev('Adres defteri')}><Simge ad="rehber" /><span className="nav-yazi">{cev('Adres defteri')}</span></NavLink>
+        <NavLink to="/ajanlar" title={cev('Ajanlar')}><Simge ad="ajan" /><span className="nav-yazi">{cev('Ajanlar')}</span>
+          {onaySayi > 0 && <span className="nav-rozet" title={cev('Onayınızı bekleyen işler')}>{onaySayi}</span>}</NavLink>
+        {moduller.flatMap(m => m.menu.map(o => (
+          <NavLink key={m.ad + o.yol} to={o.yol} title={o.baslik}><span aria-hidden="true">{o.simge ?? '◆'}</span><span className="nav-yazi">{o.baslik}</span></NavLink>
+        )))}
+        <NavLink to="/yaz" className="yaz-btn" title={cev('Yeni ileti')}><Simge ad="kalem" /><span className="nav-yazi">{cev('Yeni')}</span></NavLink>
       </nav>
       <div className="sag" ref={ref}>
         {hesap && (
-          <button className="hesap-cip" style={{ ['--r' as string]: hesap.renk }} onClick={() => setMenu(m => !m)} title="Posta hesabını değiştir">
+          <button className="hesap-cip" style={{ ['--r' as string]: hesap.renk }} onClick={() => setMenu(m => !m)} title={cev('Posta hesabını değiştir')}>
             <span className="nokta" /><span className="ad">{hesap.email}</span>
           </button>
         )}
@@ -63,31 +69,32 @@ function KullaniciMenusu({ kapat }: { kapat: () => void }) {
     <div className="kullanici-menu">
       <div className="km-ust">
         <div className="avatar b">{basHarfler(kullanici.ad)}</div>
-        <div><b>{kullanici.ad}</b><small>{kullanici.email} · {kullanici.rol === 'yonetici' ? 'Yönetici' : 'Kullanıcı'}</small></div>
+        <div><b>{kullanici.ad}</b><small>{kullanici.email} · {kullanici.rol === 'yonetici' ? cev('Yönetici') : cev('Kullanıcı')}</small></div>
       </div>
-      <div className="km-baslik">Posta hesaplarım</div>
+      <div className="km-baslik">{cev('Posta hesaplarım')}</div>
       {hesaplar.map(h => (
         <div key={h.id} className="km-hesap-satir">
           <button className={`km-hesap ${hesap?.id === h.id ? 'aktif' : ''}`} style={{ ['--r' as string]: h.renk }}
             onClick={() => h.sifre_var ? sec(h.id) : duzenle(h.id)}>
             <span className="nokta" />
-            <span className="ad">{h.email}{!h.sifre_var && <small>şifre girilmemiş</small>}</span>
-            {okunmamis[h.id] ? <span className="sayi">{okunmamis[h.id]}</span> : okunmamis[h.id] === null ? <span className="sayi hata" title="Bağlanamadı">!</span> : null}
+            <span className="ad">{h.email}{!h.sifre_var && <small>{cev('şifre girilmemiş')}</small>}</span>
+            {okunmamis[h.id] ? <span className="sayi">{okunmamis[h.id]}</span> : okunmamis[h.id] === null ? <span className="sayi hata" title={cev('Bağlanamadı')}>!</span> : null}
           </button>
-          <button className="km-duzenle" title="Hesap ayarları" aria-label={`${h.email} ayarları`} onClick={() => duzenle(h.id)}>⚙</button>
+          <button className="km-duzenle" title={cev('Hesap ayarları')} aria-label={cev('{0} ayarları', h.email)} onClick={() => duzenle(h.id)}>⚙</button>
         </div>
       ))}
       <button className="km-hesap" style={{ color: 'var(--ana)' }} onClick={() => { kapat(); git('/profil/hesaplar?yeni=1') }}>
-        <span style={{ width: 10, textAlign: 'center' }}>+</span><span className="ad">Posta hesabı ekle</span>
+        <span style={{ width: 10, textAlign: 'center' }}>+</span><span className="ad">{cev('Posta hesabı ekle')}</span>
       </button>
-      <button className="km-satir" onClick={() => git('/profil')}>👤 Profilim</button>
-      <button className="km-satir" onClick={() => git('/yapilacaklar')}>✓ Yapılacaklar</button>
-      <button className="km-satir" onClick={() => git('/ajanlar')}>🤖 Ajanlarım</button>
-      <button className="km-satir" onClick={() => git('/kurallar')}>⚙ Kurallar</button>
-      <button className="km-satir" onClick={() => git('/profil/yapay-zeka')}>✨ Yapay zekâ anahtarım</button>
-      <button className="km-satir" onClick={() => git('/adres-defteri')}>📇 Adres defteri</button>
-      {kullanici.rol === 'yonetici' && <button className="km-satir" onClick={() => git('/yonetim')}>🛡 Yönetim</button>}
-      <button className="km-satir kirmizi" onClick={() => { kapat(); cikis() }}>⎋ Çıkış</button>
+      <button className="km-satir" onClick={() => git('/profil')}>{cev('👤 Profilim')}</button>
+      <button className="km-satir" onClick={() => git('/yapilacaklar')}>{cev('✓ Yapılacaklar')}</button>
+      <button className="km-satir" onClick={() => git('/ajanlar')}>{cev('🤖 Ajanlarım')}</button>
+      <button className="km-satir" onClick={() => git('/kurallar')}>{cev('⚙ Kurallar')}</button>
+      <button className="km-satir" onClick={() => git('/profil/yapay-zeka')}>{cev('✨ Yapay zekâ anahtarım')}</button>
+      <button className="km-satir" onClick={() => git('/adres-defteri')}>{cev('📇 Adres defteri')}</button>
+      {kullanici.rol === 'yonetici' && <button className="km-satir" onClick={() => git('/yonetim')}>{cev('🛡 Yönetim')}</button>}
+      {kullanici.rol === 'yonetici' && <button className="km-satir" onClick={() => git('/yonetim/moduller')}>{cev('🧩 Ek modüller')}</button>}
+      <button className="km-satir kirmizi" onClick={() => { kapat(); cikis() }}>{cev('⎋ Çıkış')}</button>
     </div>
   )
 }
@@ -169,12 +176,12 @@ export function AliciAlani({ deger, degis, otomatikOdak }: { deger: string; degi
         <span key={i} className="cip" title={a}>
           <span className="avatar c" style={{ ['--r' as string]: kisiRengi(a) }}>{basHarfler(cipAdi(a))}</span>
           {cipAdi(a)}
-          <button type="button" onClick={() => degis(adresler.filter((_, j) => j !== i).join(', '))} aria-label="Kaldır">✕</button>
+          <button type="button" onClick={() => degis(adresler.filter((_, j) => j !== i).join(', '))} aria-label={cev('Kaldır')}>✕</button>
         </span>
       ))}
       <input value={yazi} autoFocus={otomatikOdak} onChange={e => setYazi(e.target.value)} onKeyDown={tus}
         onBlur={() => setTimeout(() => { if (yazi.includes('@')) ekle(yazi) }, 150)}
-        placeholder={adresler.length ? '' : 'Ad ya da e-posta yazın'} />
+        placeholder={adresler.length ? '' : cev('Ad ya da e-posta yazın')} />
       {oneriler.length > 0 && (
         <div className="oneri">
           {oneriler.map((o, i) => {

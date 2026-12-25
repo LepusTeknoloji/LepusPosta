@@ -113,7 +113,7 @@ def acik_sayi(kid: int) -> int:
 def hatirlatmalari_gonder(simdi: datetime | None = None) -> int:
     """Zamanı gelen hatırlatmalar: uygulama içi bildirim + (açıksa) kullanıcının kendine e-posta."""
     simdi = simdi or datetime.now(TZ)
-    adaylar = db.sorgu("SELECT g.*, k.email, k.ad AS k_ad, k.onay_epostasi FROM gorevler g "
+    adaylar = db.sorgu("SELECT g.*, k.email, k.ad AS k_ad, k.dil AS k_dil, k.onay_epostasi FROM gorevler g "
                        "JOIN kullanicilar k ON k.id=g.kullanici_id WHERE NOT g.tamam AND NOT g.hatirlatildi "
                        "AND g.hatirlatma_dk IS NOT NULL AND g.tarih IS NOT NULL AND g.tarih <= %s",
                        (simdi.date() + timedelta(days=8),))
@@ -139,11 +139,12 @@ def _eposta(g: dict, ne_zaman: str):
     if not sec:
         return
     h = depo.hesap(sec["id"], g["kullanici_id"])
-    adres = f"{ayar.ADRES}/yapilacaklar?g={g['id']}" if ayar.ADRES else "LepusPosta › Yapılacaklar"
+    en = g["k_dil"] == "en"
+    adres = f"{ayar.ADRES}/yapilacaklar?g={g['id']}" if ayar.ADRES else ("LepusPosta › To-do" if en else "LepusPosta › Yapılacaklar")
     html = (f"<p><b>⏰ {olustur.metin_html(g['baslik'])}</b><br>{ne_zaman}</p>"
             + (f"<p>{olustur.metin_html(g['notlar'])}</p>" if g["notlar"] else "")
-            + f"<p>Görev: {olustur.metin_html(adres)}</p><p style='color:#5b6f7e'>— LepusPosta hatırlatması</p>")
-    msg = olustur.ileti_olustur(h, kime=formataddr((g["k_ad"], g["email"])), konu=f"Hatırlatma: {g['baslik']}"[:200], html=html)
+            + f"<p>{'Task' if en else 'Görev'}: {olustur.metin_html(adres)}</p><p style='color:#5b6f7e'>— LepusPosta {'reminder' if en else 'hatırlatması'}</p>")
+    msg = olustur.ileti_olustur(h, kime=formataddr((g["k_ad"], g["email"])), konu=f"{'Reminder' if en else 'Hatırlatma'}: {g['baslik']}"[:200], html=html)
     msg["X-LepusPosta-Hatirlatma"] = str(g["id"])
     try:
         istemci.smtp_gonder(h, msg)

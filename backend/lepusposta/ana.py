@@ -7,13 +7,15 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
-from . import ayar, db
-from .api import duzen, giris, gorevler, hesaplar, kisiler, kurulum, posta, profil, yonetim, yz
+from . import ayar, db, moduller
+from .api import duzen, giris, gorevler, hesaplar, kisiler, kurulum, mobil, posta, profil, yonetim, yz
+from .api import moduller as moduller_api
 
 
 @asynccontextmanager
 async def omur(app: FastAPI):
     db.goc()
+    moduller.acilista_goc()
     kurulum.acilista_duyur()
     yield
     db.kapat()
@@ -45,8 +47,11 @@ async def dogrulama_hatasi(request: Request, e: RequestValidationError):
     return JSONResponse({"hata": f"Eksik ya da geçersiz alan: {alanlar}", "ayrinti": e.errors()}, status_code=422)
 
 
-for modul in (kurulum, giris, hesaplar, posta, duzen, kisiler, profil, yonetim, yz, gorevler):
+for modul in (kurulum, giris, mobil, hesaplar, posta, duzen, kisiler, profil, yonetim, yz, gorevler, moduller_api):
     app.include_router(modul.r)
+
+# Ayrı kurulan ek modüllerin uçları (/api/m/<ad>); lisansı olmayan modülün uçları 404 döner
+moduller.baglan(app)
 
 
 @app.get("/api/durum", include_in_schema=False)

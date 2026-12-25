@@ -5,9 +5,11 @@ Claude resmi `anthropic` SDK'sıyla; ChatGPT, DeepSeek, Gemini ve OpenRouter res
 Ortak arayüz: Konusma(ayar, sistem, araclar).kullanici(metin) → adim() → Yanit(metin, cagrilar)
 → arac_sonuclari([...]) → adim() ...  Kullanım (token) her adımda toplanır."""
 import json
+import time
 from dataclasses import dataclass, field
 
 from .. import db, guvenlik
+from . import istek_kaydi
 
 # ABD doları / 1M token (girdi, çıktı). Claude fiyatları Anthropic'in liste fiyatıdır; diğerleri yaklaşıktır.
 # Listede olmayan model için tutar 0 yazılır, token sayıları yine tutulur.
@@ -16,6 +18,9 @@ FIYAT = {
     "gpt-4.1-mini": (0.40, 1.60), "gpt-4.1": (2.00, 8.00),
     "deepseek-chat": (0.27, 1.10), "deepseek-reasoner": (0.55, 2.19),
     "gemini-2.5-flash": (0.30, 2.50), "gemini-2.5-pro": (1.25, 10.00),
+    # Google liste fiyatı, 2026-12-25. 3.6/3.8 Flash 31.12.2026'ya dek yarı fiyat; burada 1.1.2027 fiyatı yazılı
+    "gemini-3.1-flash-lite": (0.25, 1.50), "gemini-3.5-flash-lite": (0.30, 2.50), "gemini-3.1-pro-preview": (2.00, 12.00),
+    "gemini-3.6-flash": (1.50, 7.50), "gemini-3.8-flash": (1.50, 7.50),
 }
 ADRES = {
     "openai": None,
@@ -30,7 +35,7 @@ class YZHatasi(Exception):
 
 
 def tutar(model: str, girdi: int, cikti: int) -> float:
-    f = FIYAT.get(model.removeprefix("anthropic/").removeprefix("openai/"))
+    f = FIYAT.get(model.removeprefix("anthropic/").removeprefix("openai/").removeprefix("google/"))
     return (girdi * f[0] + cikti * f[1]) / 1_000_000 if f else 0.0
 
 
@@ -90,10 +95,32 @@ class Konusma:
     def __init__(self, ayar: dict, sistem: str, araclar: list[Arac] = (), en_cok_token: int = 8000):
         self.ayar, self.sistem, self.araclar, self.en_cok = ayar, sistem, list(araclar), en_cok_token
         self.girdi = self.cikti = 0
+        self.mesajlar: list[dict] = []
+        # İstek kaydı için; çağıran doldurur. Ek modüller doldurmazsa "modul" görünür
+        self.is_turu, self.ajan_id, self.calisma_id, self.adim_no = "modul", None, None, 0
 
     def kullanici(self, metin: str): ...
     def arac_sonuclari(self, sonuclar: list[tuple[str, str, bool]]): ...   # (çağrı id, sonuç metni, hata mı)
-    def adim(self) -> Yanit: ...
+    def _istek(self) -> Yanit: ...
+
+    def adim(self) -> Yanit:
+        """Sağlayıcıya bir istek; sonucu ne olursa olsun istek kaydına düşer."""
+        self.adim_no += 1
+        yapi = istek_kaydi.yapi(self.sistem, self.mesajlar, [a.ad for a in self.araclar])
+        g, c, bas = self.girdi, self.cikti, time.monotonic()
+        hata = durum = ham = None
+        try:
+            return self._istek()
+        except Exception as e:
+            hata = str(e)[:1000] if isinstance(e, YZHatasi) else type(e).__name__
+            durum, ham = istek_kaydi.hata_ayrintisi(e, self.ayar.get("anahtar") or "")
+            raise
+        finally:
+            girdi, cikti = self.girdi - g, self.cikti - c
+            istek_kaydi.yaz(self.ayar, is_turu=self.is_turu, adim=self.adim_no, girdi=girdi, cikti=cikti,
+                            sure_ms=int((time.monotonic() - bas) * 1000), tutar=tutar(self.ayar["model"], girdi, cikti),
+                            hata=hata, http_durum=durum, hata_yaniti=ham, yapi=yapi,
+                            ajan_id=self.ajan_id, calisma_id=self.calisma_id)
 
 
 class ClaudeKonusma(Konusma):
@@ -113,7 +140,7 @@ class ClaudeKonusma(Konusma):
             {"type": "tool_result", "tool_use_id": i, "content": s, **({"is_error": True} if h else {})}
             for i, s, h in sonuclar]})
 
-    def adim(self):
+    def _istek(self):
         a = self._a
         istek = {"model": self.ayar["model"], "max_tokens": self.en_cok, "system": self.sistem,
                  "messages": self.mesajlar, "output_config": {"effort": "low"}}
@@ -170,7 +197,7 @@ class OpenAIKonusma(Konusma):
         for i, s, h in sonuclar:
             self.mesajlar.append({"role": "tool", "tool_call_id": i, "content": ("HATA: " if h else "") + s})
 
-    def adim(self):
+    def _istek(self):
         o = self._o
         istek = {"model": self.ayar["model"], "messages": self.mesajlar}
         if self.araclar:
@@ -196,9 +223,7 @@ class OpenAIKonusma(Konusma):
         kayit = {"role": "assistant", "content": m.content or ""}
         cagrilar = []
         if m.tool_calls:
-            kayit["tool_calls"] = [{"id": c.id, "type": "function",
-                                    "function": {"name": c.function.name, "arguments": c.function.arguments}}
-                                   for c in m.tool_calls]
+            kayit["tool_calls"] = [_cagri_kaydi(c) for c in m.tool_calls]
             for c in m.tool_calls:
                 try:
                     girdi = json.loads(c.function.arguments or "{}")
@@ -207,6 +232,17 @@ class OpenAIKonusma(Konusma):
                 cagrilar.append(Cagri(c.id, c.function.name, girdi if isinstance(girdi, dict) else {}))
         self.mesajlar.append(kayit)
         return Yanit((m.content or "").strip(), cagrilar, bitti=not cagrilar)
+
+
+def _cagri_kaydi(c) -> dict:
+    """Modelin araç çağrısı, geçmişe geri gönderilecek biçimde. Sağlayıcının eklediği alanlar korunur: Gemini 3
+    modelleri her çağrıyla bir thought_signature (extra_content.google) gönderir ve sonraki istekte geri ister;
+    gelmezse 400 "Function call is missing a thought_signature" döner."""
+    kayit = {"id": c.id, "type": "function", "function": {"name": c.function.name, "arguments": c.function.arguments}}
+    for ad, deger in (getattr(c, "model_extra", None) or {}).items():
+        if deger is not None and ad not in kayit:
+            kayit[ad] = deger
+    return kayit
 
 
 def konusma(ayar: dict, sistem: str, araclar: list[Arac] = (), en_cok_token: int = 8000) -> Konusma:
@@ -218,6 +254,7 @@ def tek_soru(ayar: dict, sistem: str, metin: str, is_turu: str, en_cok_token: in
     """Araçsız tek istek; sınır denetimi ve kullanım kaydı dahil."""
     sinir_denetle(ayar)
     k = konusma(ayar, sistem, (), en_cok_token)
+    k.is_turu = is_turu
     k.kullanici(metin)
     try:
         return k.adim().metin

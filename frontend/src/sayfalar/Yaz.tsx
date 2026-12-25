@@ -5,6 +5,7 @@ import { AliciAlani } from '../bilesenler'
 import { useDurum } from '../durum'
 import { YZ_TASLAK } from '../yzmenu'
 import { htmlMetin, metinHtml, ZenginEditor } from '../editor'
+import { cev } from '../dil'
 
 export interface YazForm {
   hesap_id: number; kime: string; cc: string; bcc: string; konu: string; govde: string; html: string
@@ -60,11 +61,11 @@ export default function Yaz() {
     }
   }, [mod, uid, hid, k, taslakUid, onayId]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!f) return <div className="sayfa"><div className="kart">Hazırlanıyor…</div></div>
+  if (!f) return <div className="sayfa"><div className="kart">{cev('Hazırlanıyor…')}</div></div>
   const deg = (p: Partial<YazForm>) => setF({ ...f, ...p })
 
   const duzGecis = (d: boolean) => {
-    if (d && f.html && !confirm('Düz metne geçince biçimler (renk, tablo, resim) kaybolur. Devam edilsin mi?')) return
+    if (d && f.html && !confirm(cev('Düz metne geçince biçimler (renk, tablo, resim) kaybolur. Devam edilsin mi?'))) return
     deg(d ? { govde: htmlMetin(f.html) } : { html: metinHtml(f.govde) })
     setDuz(d)
     localStorage.setItem('lp_duz_metin', d ? '1' : '0')
@@ -89,45 +90,45 @@ export default function Yaz() {
 
   const gonder = async (e: React.FormEvent) => {
     e.preventDefault()
-    if (!f.kime.trim()) { hataBildir('Alıcı girin.'); return }
-    if (!f.konu.trim() && !confirm('Konu boş. Yine de gönderilsin mi?')) return
+    if (!f.kime.trim()) { hataBildir(cev('Alıcı girin.')); return }
+    if (!f.konu.trim() && !confirm(cev('Konu boş. Yine de gönderilsin mi?'))) return
     setBekle('gonder')
     try {
       const r = await api.post<{ gonderilenlere_kopya: boolean }>('/api/gonder', formVerisi())
-      bildir('Gönderildi.' + (r.gonderilenlere_kopya ? '' : ' (Gönderilenler klasörüne kopyalanamadı.)'))
+      bildir(cev('Gönderildi.') + (r.gonderilenlere_kopya ? '' : (' ' + cev('(Gönderilenler klasörüne kopyalanamadı.)'))))
       geriDon()
     } catch (x) { hataBildir(x) } finally { setBekle('') }
   }
   const taslak = async () => {
     setBekle('taslak')
-    try { await api.post('/api/taslak', formVerisi()); bildir('Taslaklar klasörüne kaydedildi.'); geriDon() }
+    try { await api.post('/api/taslak', formVerisi()); bildir(cev('Taslaklar klasörüne kaydedildi.')); geriDon() }
     catch (x) { hataBildir(x) } finally { setBekle('') }
   }
 
-  const baslik = f.onay_id ? 'Ajanın taslağını düzenle' : f.taslak_uid ? 'Taslak'
-    : ({ yanitla: 'Yanıtla', tumu: 'Tümünü yanıtla', ilet: 'İlet' } as Record<string, string>)[f.mod] || 'Yeni ileti'
-  const ekBaslik = f.mod === 'ilet' ? 'İletilen mesajın ekleri' : 'Ekler'
+  const baslik = f.onay_id ? cev('Ajanın taslağını düzenle') : f.taslak_uid ? cev('Taslak')
+    : ({ yanitla: cev('Yanıtla'), tumu: cev('Tümünü yanıtla'), ilet: cev('İlet') } as Record<string, string>)[f.mod] || cev('Yeni ileti')
+  const ekBaslik = f.mod === 'ilet' ? cev('İletilen mesajın ekleri') : cev('Ekler')
   return (
     <div className="sayfa yaz">
       <form className="kart" onSubmit={gonder}>
         <h3>{baslik}</h3>
         <div className="izgara">
-          <div className="alan tam"><label>Kimden</label>
+          <div className="alan tam"><label>{cev('Kimden')}</label>
             <select value={f.hesap_id} onChange={e => deg({ hesap_id: Number(e.target.value) })} disabled={!!(f.kaynak_uid || f.taslak_uid)}>
-              {hesaplar.filter(h => h.sifre_var).map(h => <option key={h.id} value={h.id}>{h.ad} &lt;{h.email}&gt;</option>)}
+              {hesaplar.filter(h => h.sifre_var).map(h => <option key={h.id} value={h.id}>{h.ad} {`<${h.email}>`}</option>)}
             </select></div>
-          <div className="alan tam"><label style={{ display: 'flex' }}>Kime *
-            {!ccAcik && <a style={{ marginLeft: 'auto', cursor: 'pointer' }} onClick={() => setCcAcik(true)}>Bilgi / Gizli</a>}</label>
+          <div className="alan tam"><label style={{ display: 'flex' }}>{cev('Kime *')}
+            {!ccAcik && <a style={{ marginLeft: 'auto', cursor: 'pointer' }} onClick={() => setCcAcik(true)}>{cev('Bilgi / Gizli')}</a>}</label>
             <AliciAlani deger={f.kime} degis={v => deg({ kime: v })} otomatikOdak={!f.kime} /></div>
           {ccAcik && <>
-            <div className="alan"><label>Bilgi (Cc)</label><AliciAlani deger={f.cc} degis={v => deg({ cc: v })} /></div>
-            <div className="alan"><label>Gizli (Bcc)</label><AliciAlani deger={f.bcc} degis={v => deg({ bcc: v })} /></div>
+            <div className="alan"><label>{cev('Bilgi (Cc)')}</label><AliciAlani deger={f.cc} degis={v => deg({ cc: v })} /></div>
+            <div className="alan"><label>{cev('Gizli (Bcc)')}</label><AliciAlani deger={f.bcc} degis={v => deg({ bcc: v })} /></div>
           </>}
-          <div className="alan tam"><label>Konu</label><input value={f.konu} onChange={e => deg({ konu: e.target.value })} /></div>
+          <div className="alan tam"><label>{cev('Konu')}</label><input value={f.konu} onChange={e => deg({ konu: e.target.value })} /></div>
           <div className="alan tam">
-            <label style={{ display: 'flex', alignItems: 'center' }}>İleti
+            <label style={{ display: 'flex', alignItems: 'center' }}>{cev('İleti')}
               <span className="onay" style={{ marginLeft: 'auto', fontWeight: 400 }}>
-                <input type="checkbox" checked={duz} onChange={e => duzGecis(e.target.checked)} /> Düz metin</span></label>
+                <input type="checkbox" checked={duz} onChange={e => duzGecis(e.target.checked)} /> {cev('Düz metin')}</span></label>
             {duz
               ? <textarea value={f.govde} onChange={e => deg({ govde: e.target.value })} autoFocus={!!f.kime} style={{ minHeight: 300 }} />
               : <ZenginEditor deger={f.html} degis={html => deg({ html })} hata={hataBildir} odak={!!f.kime} />}
@@ -140,7 +141,7 @@ export default function Yaz() {
               ))}
             </div>
           )}
-          <div className="alan tam"><label>Dosya ekle</label>
+          <div className="alan tam"><label>{cev('Dosya ekle')}</label>
             <input type="file" multiple onChange={e => { setEkler([...ekler, ...Array.from(e.target.files || [])]); e.target.value = '' }} />
             {ekler.map((d, i) => (
               <span key={i} className="cip" style={{ alignSelf: 'flex-start' }}>📎 {d.name} <span className="ipucu">{boyut(d.size)}</span>
@@ -150,9 +151,9 @@ export default function Yaz() {
         </div>
         <div className="butonlar">
           <button type="button" className="btn" style={{ marginRight: 'auto' }} onClick={taslak} disabled={!!bekle}>
-            {bekle === 'taslak' ? 'Kaydediliyor…' : 'Taslak kaydet'}</button>
-          <button type="button" className="btn" onClick={() => git(-1)}>Vazgeç</button>
-          <button className="btn ana" disabled={!!bekle}>{bekle === 'gonder' ? 'Gönderiliyor…' : 'Gönder ➤'}</button>
+            {bekle === 'taslak' ? cev('Kaydediliyor…') : cev('Taslak kaydet')}</button>
+          <button type="button" className="btn" onClick={() => git(-1)}>{cev('Vazgeç')}</button>
+          <button className="btn ana" disabled={!!bekle}>{bekle === 'gonder' ? cev('Gönderiliyor…') : cev('Gönder ➤')}</button>
         </div>
       </form>
     </div>

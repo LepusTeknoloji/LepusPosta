@@ -1,4 +1,4 @@
-"""Arka plan işçisi: kurallar (2 dk), ajanlar, hatırlatmalar, gece temizliği ve takvim davet taraması (10 dk). Tek kopya çalışır (PG kilidi).
+"""Arka plan işçisi: kurallar (2 dk), telefon bildirimleri (1 dk), ajanlar, hatırlatmalar, gece temizliği ve takvim davet taraması (10 dk). Tek kopya çalışır (PG kilidi).
 Çalıştırma: uv run python -m lepusposta.isci"""
 import logging
 import time
@@ -6,8 +6,8 @@ from concurrent.futures import ThreadPoolExecutor
 
 from . import ayar, db, depo
 from .posta import kurallar, takvim
-from . import gorev, temizlik
-from .yz import ajan
+from . import bildirim, gorev, moduller, temizlik
+from .yz import ajan, istek_kaydi
 from .posta.istemci import PostaHatasi
 
 log = logging.getLogger("isci")
@@ -29,6 +29,7 @@ def davetleri_tara():
 def calis():
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(name)s %(levelname)s %(message)s")
     db.goc()
+    moduller.acilista_goc()
     with db.havuz().connection() as kilit:
         kilit.autocommit = True
         if not kilit.execute("SELECT pg_try_advisory_lock(724200) AS ok").fetchone()["ok"]:
@@ -47,6 +48,12 @@ def calis():
                     if n:
                         log.info("Kurallar %d postaya uygulandı", n)
                 # Ajanlar her turda: zamanı gelenler, kural kuyruğu; yeni posta ajanları 2 dakikada bir
+                # Telefon bildirimleri her turda; kuralı olan hesaplar yalnız kurallar uygulandıktan sonra
+                try:
+                    if n := bildirim.turu(min(ayar.ISCI_PARALEL, 8), kurallar_calisti=(son_kural == bas)):
+                        log.info("%d telefon bildirimi gönderildi", n)
+                except Exception:
+                    log.exception("Telefon bildirimleri")
                 n = ajan.isci_turu(min(ayar.ISCI_PARALEL, 8), yeni_posta=(son_kural == bas))
                 if n:
                     log.info("%d ajan çalıştı", n)
@@ -56,8 +63,11 @@ def calis():
                     log.info("Gece temizliği: %d eski posta", n)
                 if n := temizlik.istenmeyen_temizligi():
                     log.info("Gece temizliği: İstenmeyen klasörlerinden %d posta", n)
+                if n := moduller.isci_turu():
+                    log.info("Ek modüller: %d iş", n)
                 if time.time() - son_takvim > TAKVIM_ARALIK:
                     davetleri_tara()
+                    istek_kaydi.temizle()
                     son_takvim = time.time()
             except Exception:
                 log.exception("İşçi döngüsü")

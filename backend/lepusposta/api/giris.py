@@ -32,22 +32,29 @@ class GirisIstek(BaseModel):
 def kullanici_ozet(k: dict) -> dict:
     return {"id": k["id"], "email": k["email"], "ad": k["ad"], "unvan": k["unvan"], "telefon": k["telefon"],
             "imza": k["imza"], "rol": k["rol"], "firma": k["firma_ad"], "rehberde_goster": k["rehberde_goster"],
-            "onay_epostasi": k.get("onay_epostasi", True)}
+            "onay_epostasi": k.get("onay_epostasi", True), "dil": k.get("dil")}
 
 
 @r.post("/giris")
 def giris(g: GirisIstek, request: Request, response: Response):
-    email = g.email.strip().lower()
+    k = dogrula(g.email, g.sifre, request)
+    cerez_yaz(response, k["id"], k["oturum_surum"], g.hatirla)
+    return {"kullanici": kullanici_ozet(depo.kullanici(k["id"]))}
+
+
+def dogrula(email: str, sifre: str, request: Request) -> dict:
+    """E-posta şifresini IMAP'ta doğrular; kullanıcıyı ve birincil hesabı oluşturur/günceller. Web ve telefon girişi ortak."""
+    email = email.strip().lower()
     ip = request.client.host if request.client else "?"
     _sinir(email)
     _sinir(ip)
-    if "@" not in email or not g.sifre:
+    if "@" not in email or not sifre:
         raise HTTPException(400, "E-posta adresi ve şifre gerekli.")
     alan = email.rsplit("@", 1)[1]
     aa = db.tek("SELECT * FROM alan_adlari WHERE alan=%s", (alan,))
     if not aa:
         raise HTTPException(403, f"{alan} alan adı LepusPosta'da tanımlı değil.")
-    deneme = {"email": email, "kullanici": email, "sifre": g.sifre, "imap_host": aa["imap_host"],
+    deneme = {"email": email, "kullanici": email, "sifre": sifre, "imap_host": aa["imap_host"],
               "imap_port": aa["imap_port"], "ad_denetimi": aa["ad_denetimi"]}
     try:
         with istemci.imap(deneme):
@@ -71,12 +78,11 @@ def giris(g: GirisIstek, request: Request, response: Response):
             "INSERT INTO hesaplar (kullanici_id, ad, email, kullanici, sifre_enc, imap_host, imap_port, smtp_host, "
             "smtp_port, ad_denetimi, birincil) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,true) "
             "ON CONFLICT (kullanici_id, email) DO UPDATE SET sifre_enc=excluded.sifre_enc, birincil=true",
-            (k["id"], k["ad"], email, email, guvenlik.sifrele(g.sifre), aa["imap_host"], aa["imap_port"],
+            (k["id"], k["ad"], email, email, guvenlik.sifrele(sifre), aa["imap_host"], aa["imap_port"],
              aa["smtp_host"], aa["smtp_port"], aa["ad_denetimi"]))
         c.execute("UPDATE kullanicilar SET son_giris=now(), son_etkinlik=now() WHERE id=%s", (k["id"],))
     _denemeler.pop(email, None)
-    cerez_yaz(response, k["id"], k["oturum_surum"], g.hatirla)
-    return {"kullanici": kullanici_ozet(depo.kullanici(k["id"]))}
+    return k
 
 
 @r.post("/cikis")

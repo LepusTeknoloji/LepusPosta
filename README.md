@@ -9,9 +9,8 @@ calendar, a to-do list, server-side rules and AI agents.
 
 ![Mail view](docs/screenshots/mail.png)
 
-> **Language note:** the user interface is in **Turkish** today, and so are most code
-> identifiers and comments. The setup wizard is available in English and Turkish.
-> Translations are welcome; see [Contributing](CONTRIBUTING.md).
+> **Language:** the user interface is available in **English and Turkish**; each user picks theirs on the
+> sign-in screen or under Profile. Most code comments are still in Turkish.
 
 ## Features
 
@@ -25,6 +24,8 @@ calendar, a to-do list, server-side rules and AI agents.
 - Server-side **rules** (sender / subject contains → move to folder, move to Junk, label, mark as read, move to Trash, hand to an agent).
 - **Mark as junk** (one message or many): moves mail to the Junk folder (created if the server has none) and offers a rule
   for that sender or their whole domain.
+- **Move and remember**: after you move mail from one sender to a folder, LepusPosta offers a rule that sends their future mail
+  (or their whole domain) there. If a rule for that sender already exists, it offers to change it instead.
 - **Nightly clean-up** (per mailbox, off by default): every night after 00:00, mail older than
   N days in the Inbox is deleted or moved to Trash. Mail you moved to a folder, labelled or starred is
   never touched. The Junk folder can be emptied the same way, at the end of each day or after N days.
@@ -221,3 +222,12 @@ Contact us at [lepusteknoloji.com](https://lepusteknoloji.com).
 ---
 
 Made by [Lepus Teknoloji](https://lepusteknoloji.com).
+
+## Add-on modules
+
+Lepus Posta can load separately sold add-on modules. Their code is not part of this repository.
+Copy a module's folder into the module directory (`LEPUSPOSTA_MODUL_DIZINI`, default `<data>/moduller`,
+i.e. `/data/moduller` in Docker), restart the app and the worker, then enter the licence key under
+**Yönetim › Ek modüller**. Until a valid key is entered the module stays off: its API answers 404, it has no menu
+entry and its database tables are not created. A module can also be installed as a Python package that
+declares the `lepusposta.moduller` entry point. See `backend/lepusposta/moduller.py` for the module contract.
